@@ -75,7 +75,7 @@ services:
       timeout: 2s
       retries: 3
     volumes:
-      - ${PETS_APP_DIR:?set PETS_APP_DIR in .env}:/app:rw
+      - ${PETS_APP_DIR:?set PETS_APP_DIR in .env}:/app:ro
       - ./.docker/php/session-upload-progress.ini:/usr/local/etc/php/conf.d/zz-session-upload-progress.ini:ro
       - ./.docker/php/pets-security.ini:/usr/local/etc/php/conf.d/zz-pets-security.ini:ro
     labels:
