@@ -21,8 +21,9 @@ export const POST: APIRoute = async ({ params, request }) => {
       headers: {
         "Content-Type": "application/json",
         "X-API-Key": API_KEY,
-        ...(request.headers.get("cookie")
-          ? { Cookie: request.headers.get("cookie")! }
+        // Likes are keyed by the visitor IP; Go trusts this chain only from known proxies.
+        ...(request.headers.get("x-forwarded-for")
+          ? { "X-Forwarded-For": request.headers.get("x-forwarded-for")! }
           : {}),
       },
       body: bodyText || "{}",
@@ -30,13 +31,8 @@ export const POST: APIRoute = async ({ params, request }) => {
   );
 
   const text = await upstream.text();
-  const headers = new Headers({ "Content-Type": "application/json" });
-
-  // Forward Set-Cookie back to the browser (toggle likedPostToday{id}).
-  // Use getSetCookie() so multiple cookies aren't collapsed/dropped by undici.
-  for (const cookie of upstream.headers.getSetCookie()) {
-    headers.append("Set-Cookie", cookie);
-  }
-
-  return new Response(text, { status: upstream.status, headers });
+  return new Response(text, {
+    status: upstream.status,
+    headers: { "Content-Type": "application/json" },
+  });
 };

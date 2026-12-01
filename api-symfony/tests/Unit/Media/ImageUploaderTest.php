@@ -61,7 +61,7 @@ final class ImageUploaderTest extends TestCase
 
     public function testTargetsUseTheirOwnPrefix(): void
     {
-        foreach ([MediaTarget::Product, MediaTarget::Portfolio] as $t) {
+        foreach ([MediaTarget::Post, MediaTarget::Portfolio] as $t) {
             $name = $this->upload(MediaTestImages::file('jpeg'), 'a.jpg', 'image/jpeg', $t);
             self::assertTrue($this->storage()->exists(Visibility::Public, $t->key($name)));
         }

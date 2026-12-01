@@ -32,7 +32,7 @@ final class IncomingController extends AbstractController
         ]);
     }
 
-    #[Route('/admin/incomings/{id}/toggle', name: 'admin_incomings_toggle', requirements: ['id' => '\d+'])]
+    #[Route('/admin/incomings/{id}/toggle', name: 'admin_incomings_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function toggle(int $id): RedirectResponse
     {
         $incoming = $this->incomingRepository->find($id);

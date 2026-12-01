@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace App\Twig;
 
 use App\Repository\CommentRepository;
-use App\Repository\OrderRepository;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Twig\Extension\AbstractExtension;
@@ -15,7 +14,6 @@ final class AdminSidebarExtension extends AbstractExtension implements GlobalsIn
 {
     public function __construct(
         private readonly CommentRepository $commentRepository,
-        private readonly OrderRepository $orderRepository,
         private readonly RequestStack $requestStack,
     ) {
     }
@@ -27,13 +25,11 @@ final class AdminSidebarExtension extends AbstractExtension implements GlobalsIn
         if (!$request instanceof Request || !str_starts_with($request->getPathInfo(), '/admin')) {
             return [
                 'newCommentsCount' => 0,
-                'newOrdersCount' => 0,
             ];
         }
 
         return [
             'newCommentsCount' => $this->commentRepository->count(['status' => 0]),
-            'newOrdersCount' => $this->orderRepository->count(['status' => 0]),
         ];
     }
 }

@@ -8,7 +8,6 @@ namespace App\Media;
 enum MediaTarget: string
 {
     case Post = 'uploads';
-    case Product = 'shop_uploads';
     case Portfolio = 'uploads/portfolio';
 
     public function key(string $filename): string

@@ -9,7 +9,15 @@ export const prerender = false;
 const supported = new Set(Object.keys(LANGUAGE_LABELS));
 
 export const POST: APIRoute = async ({ request, cookies, url }) => {
-  const form = await request.formData();
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return new Response("Invalid language preference", {
+      status: 400,
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  }
   const locale = form.get("locale");
   const slugField = form.get("slug");
   const nextField = form.get("next");

@@ -50,7 +50,13 @@ final class PostController extends AbstractController
             throw $this->createNotFoundException('Post not found');
         }
 
-        $this->refuseModularAnchor($post);
+        if ($post->isModular()) {
+            // Modular articles are edited in the article editor, not in the legacy post form.
+            return $this->redirectToRoute('admin_articles_edit', [
+                'id' => $post->getId(),
+                'locale' => $post->getPrimaryLocale() ?? 'ru',
+            ]);
+        }
 
         $categories = $this->categoryRepository->findAll();
         $tags = $this->tagRepository->findAll();

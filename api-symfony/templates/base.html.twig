@@ -135,7 +135,7 @@
                     <a class="text-gray-300 hover:text-blue-400 font-medium" href="{{ path('admin_dashboard') }}">Admin
                         Panel</a>
                 {% endif %}
-                <a class="text-gray-300 hover:text-blue-400 font-medium" href="{{ path('app_logout') }}">Logout</a>
+                <form method="post" action="{{ path('app_logout') }}" style="display: inline;"><input type="hidden" name="_csrf_token" value="{{ csrf_token('logout') }}"><button type="submit" class="text-gray-300 hover:text-blue-400 font-medium">Logout</button></form>
             {% else %}
                 <a class="text-gray-300 hover:text-blue-400 font-medium" href="{{ path('app_login') }}">Login</a>
             {% endif %}

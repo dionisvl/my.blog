@@ -8,7 +8,7 @@ use App\Service\FileValidator;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 
 /**
- * The single entry point for storing an uploaded image for any entity (post, product, portfolio).
+ * The single entry point for storing an uploaded image for any entity (post, portfolio).
  * Public result: a WebP at quality 80. The unmodified original goes to the private area and is never served.
  */
 final readonly class ImageUploader

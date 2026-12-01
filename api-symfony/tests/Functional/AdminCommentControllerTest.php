@@ -41,7 +41,7 @@ final class AdminCommentControllerTest extends DatabaseWebTestCase
         $this->em->flush();
 
         $this->client->loginUser($user);
-        $this->client->request(Request::METHOD_GET, '/admin/comments/'.$comment->getId().'/toggle');
+        $this->client->request(Request::METHOD_POST, '/admin/comments/'.$comment->getId().'/toggle');
 
         $this->assertResponseRedirects('/admin/comments/');
 

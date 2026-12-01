@@ -25,6 +25,8 @@ security:
             logout:
                 path: app_logout
                 target: home
+                # Logout only with a valid token, so a foreign page cannot log the admin out.
+                enable_csrf: true
             login_throttling:
                 max_attempts: 5
                 interval: '15 minutes'
