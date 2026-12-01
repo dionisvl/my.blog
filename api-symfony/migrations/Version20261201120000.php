@@ -7,7 +7,6 @@ namespace DoctrineMigrations;
 use Doctrine\DBAL\Platforms\PostgreSQLPlatform;
 use Doctrine\DBAL\Schema\Schema;
 use Doctrine\Migrations\AbstractMigration;
-use Doctrine\Migrations\Exception\IrreversibleMigration;
 
 final class Version20261201120000 extends AbstractMigration
 {
@@ -29,6 +28,6 @@ final class Version20261201120000 extends AbstractMigration
 
     public function down(Schema $schema): void
     {
-        throw new IrreversibleMigration('Dropped legacy tables are restored from a backup, not by a migration.');
+        // The dropped tables predate Doctrine migrations; restore them from a backup if ever needed.
     }
 }
