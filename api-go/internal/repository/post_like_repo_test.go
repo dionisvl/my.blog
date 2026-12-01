@@ -28,8 +28,9 @@ func TestPostLikeRepository_CreateAndDelete(t *testing.T) {
 	assert.Equal(t, postID, like.PostID)
 	assert.Equal(t, &ip, like.IP)
 
-	err = repo.DeleteByIDAndPost(ctx, like.ID, postID)
+	deleted, err := repo.DeleteRecentByIP(ctx, postID, ip)
 	require.NoError(t, err)
+	assert.True(t, deleted)
 
 	var count int
 	err = tdb.SQLDB().QueryRowContext(ctx, "SELECT COUNT(*) FROM posts_likes WHERE post_id = $1", postID).Scan(&count)
@@ -37,7 +38,7 @@ func TestPostLikeRepository_CreateAndDelete(t *testing.T) {
 	assert.Equal(t, 0, count)
 }
 
-func TestPostLikeRepository_DeleteByIDAndPost_WrongPost(t *testing.T) {
+func TestPostLikeRepository_DeleteRecentByIP_OnlyThatIPAndPost(t *testing.T) {
 	tdb := testhelper.NewTestDB(t)
 	tdb.Truncate(t, "post_tags", "posts_likes", "comments", "posts", "users", "categories")
 
@@ -48,12 +49,17 @@ func TestPostLikeRepository_DeleteByIDAndPost_WrongPost(t *testing.T) {
 	repo := repository.NewPostLikeRepository(tdb.DB)
 
 	ip := "127.0.0.1"
-	like, err := repo.Create(ctx, postID, &ip, nil)
+	_, err := repo.Create(ctx, postID, &ip, nil)
 	require.NoError(t, err)
 
-	// deleting with the correct like ID but a mismatched post must not remove the row
-	err = repo.DeleteByIDAndPost(ctx, like.ID, postID+999)
-	require.NoError(t, err)
+	for _, tc := range []struct {
+		post int
+		ip   string
+	}{{postID + 999, ip}, {postID, "127.0.0.2"}} {
+		deleted, err := repo.DeleteRecentByIP(ctx, tc.post, tc.ip)
+		require.NoError(t, err)
+		assert.False(t, deleted)
+	}
 
 	var count int
 	err = tdb.SQLDB().QueryRowContext(ctx, "SELECT COUNT(*) FROM posts_likes WHERE post_id = $1", postID).Scan(&count)

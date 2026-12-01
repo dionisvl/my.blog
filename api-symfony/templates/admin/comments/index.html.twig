@@ -39,13 +39,13 @@
                                     </a>
                                 </td>
                                 <td>
-                                    <a href="{{ path('admin_comments_toggle', {id: comment.id}) }}">
+                                    <form method="POST" action="{{ path('admin_comments_toggle', {id: comment.id}) }}" style="display: inline;"><button type="submit" class="btn btn-link p-0" title="Toggle status">
                                         {% if comment.status == 1 %}
                                             <i class="fas fa-lock"></i>
                                         {% else %}
                                             <i class="fas fa-lock-open"></i>
                                         {% endif %}
-                                    </a>
+                                    </button></form>
                                     <form method="POST" action="{{ path('admin_comments_delete', {id: comment.id}) }}"
                                           style="display: inline;">
                                         <input type="hidden" name="_token"

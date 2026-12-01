@@ -32,7 +32,7 @@ final class AdminIncomingControllerTest extends DatabaseWebTestCase
         $this->em->flush();
 
         $this->client->loginUser($user);
-        $this->client->request(Request::METHOD_GET, '/admin/incomings/'.$incoming->getId().'/toggle');
+        $this->client->request(Request::METHOD_POST, '/admin/incomings/'.$incoming->getId().'/toggle');
 
         $this->assertResponseRedirects('/admin/incomings/');
 

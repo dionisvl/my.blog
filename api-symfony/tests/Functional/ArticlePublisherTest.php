@@ -345,8 +345,9 @@ final class ArticlePublisherTest extends DatabaseWebTestCase
 
         $this->client->loginUser($this->author());
 
+        // The edit link opens the article editor; writes through the legacy form stay refused.
         $this->client->request(Request::METHOD_GET, '/admin/posts/'.$id.'/edit');
-        $this->assertResponseStatusCodeSame(409);
+        $this->assertResponseRedirects('/admin/articles/'.$id.'/en');
 
         $this->client->request(Request::METHOD_POST, '/admin/posts/'.$id.'/update', [
             'title' => 'Overwritten',

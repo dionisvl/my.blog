@@ -11,7 +11,8 @@ import (
 
 type PostLikeRepository interface {
 	Create(ctx context.Context, postID int, ip *string, deviceMemory *int) (*model.PostLike, error)
-	DeleteByIDAndPost(ctx context.Context, likeID, postID int) error
+	// DeleteRecentByIP removes this IP's like on the post from the last 24 hours; reports whether one existed.
+	DeleteRecentByIP(ctx context.Context, postID int, ip string) (bool, error)
 	PostExists(ctx context.Context, postID int) (bool, error)
 }
 
@@ -39,13 +40,18 @@ func (r *postLikeRepository) Create(ctx context.Context, postID int, ip *string,
 	return like, nil
 }
 
-func (r *postLikeRepository) DeleteByIDAndPost(ctx context.Context, likeID, postID int) error {
-	_, err := r.db.NewDelete().
+func (r *postLikeRepository) DeleteRecentByIP(ctx context.Context, postID int, ip string) (bool, error) {
+	res, err := r.db.NewDelete().
 		TableExpr("posts_likes").
-		Where("id = ?", likeID).
 		Where("post_id = ?", postID).
+		Where("ip = ?", ip).
+		Where("created_at > ?", time.Now().Add(-24*time.Hour)).
 		Exec(ctx)
-	return err
+	if err != nil {
+		return false, err
+	}
+	n, err := res.RowsAffected()
+	return n > 0, err
 }
 
 func (r *postLikeRepository) PostExists(ctx context.Context, postID int) (bool, error) {

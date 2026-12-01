@@ -39,13 +39,13 @@
                                 <td>{{ incoming.message }}</td>
                                 <td>{{ incoming.createdAt|date('Y-m-d H:i') }}</td>
                                 <td>
-                                    <a href="{{ path('admin_incomings_toggle', {id: incoming.id}) }}">
+                                    <form method="POST" action="{{ path('admin_incomings_toggle', {id: incoming.id}) }}" style="display: inline;"><button type="submit" class="btn btn-link p-0" title="Toggle status">
                                         {% if incoming.status == 1 %}
                                             <i class="fas fa-lock"></i>
                                         {% else %}
                                             <i class="fas fa-thumbs-up"></i>
                                         {% endif %}
-                                    </a>
+                                    </button></form>
                                     <form method="POST" action="{{ path('admin_incomings_delete', {id: incoming.id}) }}"
                                           style="display: inline;">
                                         <input type="hidden" name="_token"

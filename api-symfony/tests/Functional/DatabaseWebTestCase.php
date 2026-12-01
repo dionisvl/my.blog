@@ -20,6 +20,8 @@ abstract class DatabaseWebTestCase extends WebTestCase
     {
         self::ensureKernelShutdown();
         $this->client = static::createClient();
+        // Admin writes are same-origin checked (AdminSameOriginSubscriber); browsers always send Origin on POST.
+        $this->client->setServerParameter('HTTP_ORIGIN', 'http://localhost');
         $entityManager = self::getContainer()->get('doctrine')->getManager();
         \assert($entityManager instanceof EntityManagerInterface);
         $this->em = $entityManager;

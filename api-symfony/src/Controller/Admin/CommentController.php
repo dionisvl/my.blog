@@ -32,7 +32,7 @@ final class CommentController extends AbstractController
         ]);
     }
 
-    #[Route('/admin/comments/{id}/toggle', name: 'admin_comments_toggle', requirements: ['id' => '\d+'])]
+    #[Route('/admin/comments/{id}/toggle', name: 'admin_comments_toggle', requirements: ['id' => '\d+'], methods: ['POST'])]
     public function toggle(int $id): RedirectResponse
     {
         $comment = $this->commentRepository->find($id);
