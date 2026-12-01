@@ -51,31 +51,24 @@ func (h *PostLikeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	clientIP := middleware.GetClientIP(r.Context())
-	if clientIP != "" {
-		removed, err := h.likes.DeleteRecentByIP(r.Context(), postID, clientIP)
-		if err != nil {
-			h.logger.Error("delete like failed", slog.String("error", err.Error()))
-			RespondError(w, http.StatusInternalServerError, "internal server error")
-			return
-		}
-		if removed {
-			RespondJSON(w, http.StatusOK, postLikeResponse{Status: "ok", Data: "unliked"})
-			return
-		}
+	if clientIP == "" {
+		RespondJSON(w, http.StatusOK, postLikeResponse{Status: "error", Data: "client address unknown"})
+		return
 	}
 
 	var req postLikeRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req.DeviceMemory = nil
 	}
-	var ip *string
-	if clientIP != "" {
-		ip = &clientIP
-	}
-	if _, err := h.likes.Create(r.Context(), postID, ip, req.DeviceMemory); err != nil {
-		h.logger.Error("create like failed", slog.String("error", err.Error()))
+	liked, err := h.likes.Toggle(r.Context(), postID, clientIP, req.DeviceMemory)
+	if err != nil {
+		h.logger.Error("toggle like failed", slog.String("error", err.Error()))
 		RespondError(w, http.StatusInternalServerError, "internal server error")
 		return
 	}
-	RespondJSON(w, http.StatusOK, postLikeResponse{Status: "ok", Data: "liked"})
+	state := "unliked"
+	if liked {
+		state = "liked"
+	}
+	RespondJSON(w, http.StatusOK, postLikeResponse{Status: "ok", Data: state})
 }

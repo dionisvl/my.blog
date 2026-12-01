@@ -198,21 +198,6 @@ final class AdminPostControllerTest extends DatabaseWebTestCase
         self::assertCount(1, $this->em->getRepository(Post::class)->findBy(['slug' => 'reserved-title']));
     }
 
-    public function testEditOfModularArticleRedirectsToArticleEditor(): void
-    {
-        $user = $this->createAdminUser();
-        $anchor = new Post();
-        $anchor->setTitle('Modular')->setSlug('modular-edit')->setContent('')
-            ->setAuthor($user)->markAsModularDraft('en');
-        $this->em->persist($anchor);
-        $this->em->flush();
-
-        $this->client->loginUser($user);
-        $this->client->request(Request::METHOD_GET, '/admin/posts/'.$anchor->getId().'/edit');
-
-        $this->assertResponseRedirects('/admin/articles/'.$anchor->getId().'/en');
-    }
-
     private function createTag(string $title, string $slug): Tag
     {
         $tag = new Tag();

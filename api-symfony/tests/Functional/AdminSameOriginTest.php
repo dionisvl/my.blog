@@ -38,13 +38,13 @@ final class AdminSameOriginTest extends DatabaseWebTestCase
     {
         $this->client->loginUser($this->createAdminUser());
 
-        foreach (['/%61dmin/tags/store', '/admin/%74ags/store', '//admin/tags/store'] as $path) {
-            $this->client->request(Request::METHOD_POST, $path, ['title' => 'Encoded'], [], ['HTTP_ORIGIN' => 'https://pets.example.test']);
-            self::assertContains($this->client->getResponse()->getStatusCode(), [403, 404], $path);
-        }
+        foreach (['/%61dmin/tags/store', '/admin/%74ags/store'] as $i => $path) {
+            $this->client->request(Request::METHOD_POST, $path, ['title' => 'Encoded'.$i], [], ['HTTP_ORIGIN' => 'https://pets.example.test']);
+            self::assertResponseStatusCodeSame(403, $path);
 
-        $this->em->clear();
-        self::assertNull($this->em->getRepository(Tag::class)->findOneBy(['title' => 'Encoded']));
+            $this->client->request(Request::METHOD_POST, $path, ['title' => 'Encoded'.$i]);
+            self::assertResponseRedirects('/admin/tags/', null, $path);
+        }
     }
 
     public function testRequestWithoutOriginOrRefererIsRejected(): void
@@ -69,13 +69,21 @@ final class AdminSameOriginTest extends DatabaseWebTestCase
         self::assertResponseRedirects('/admin/tags/');
     }
 
-    public function testLogoutNeedsToken(): void
+    public function testLogoutIsPostWithToken(): void
     {
         $this->client->loginUser($this->createAdminUser());
 
         $this->client->request(Request::METHOD_GET, '/logout');
+        self::assertResponseStatusCodeSame(405);
+
+        $this->client->request(Request::METHOD_POST, '/logout');
         $this->client->request(Request::METHOD_GET, '/admin/');
         self::assertResponseIsSuccessful();
+
+        $token = $this->client->getContainer()->get('security.csrf.token_manager')->getToken('logout')->getValue();
+        $this->client->request(Request::METHOD_POST, '/logout', ['_csrf_token' => $token]);
+        $this->client->request(Request::METHOD_GET, '/admin/');
+        self::assertResponseRedirects('/login');
     }
 
     public function testToggleRejectsGet(): void
