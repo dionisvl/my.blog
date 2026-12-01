@@ -38,8 +38,12 @@ func (r *postLikeRepository) Toggle(ctx context.Context, postID int, ip string, 
 		if err != nil {
 			return err
 		}
-		if n, err := res.RowsAffected(); err != nil || n > 0 {
+		n, err := res.RowsAffected()
+		if err != nil {
 			return err
+		}
+		if n > 0 {
+			return nil // unliked
 		}
 		now := time.Now()
 		_, err = tx.NewInsert().Model(&model.PostLike{

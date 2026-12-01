@@ -54,13 +54,10 @@ services:
       - "traefik.http.middlewares.blog-headers.headers.customFrameOptionsValue=SAMEORIGIN"
       - "traefik.http.middlewares.blog-headers.headers.contentSecurityPolicy=frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
       # Public POST /api/*: per real client IP (Cloudflare edges excluded from X-Forwarded-For).
-      - "traefik.http.middlewares.blog-api-ratelimit-direct.ratelimit.average=20"
-      - "traefik.http.middlewares.blog-api-ratelimit-direct.ratelimit.period=1m"
-      - "traefik.http.middlewares.blog-api-ratelimit-direct.ratelimit.burst=10"
-      - "traefik.http.middlewares.blog-api-ratelimit-cf.ratelimit.average=20"
-      - "traefik.http.middlewares.blog-api-ratelimit-cf.ratelimit.period=1m"
-      - "traefik.http.middlewares.blog-api-ratelimit-cf.ratelimit.burst=10"
-      - "traefik.http.middlewares.blog-api-ratelimit-cf.ratelimit.sourcecriterion.ipstrategy.excludedips=${CF_IPS:?set CF_IPS in .env}"
+      - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.average=20"
+      - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.period=1m"
+      - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.burst=10"
+      - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.sourcecriterion.ipstrategy.excludedips=${CF_IPS:?set CF_IPS in .env}"
       - "traefik.http.middlewares.blog-api-body-limit.buffering.maxRequestBodyBytes=65536"
       - "traefik.http.routers.dashboard.rule=Host(`traefik.${MAIN_HOST}`)"
       - "traefik.http.routers.dashboard.service=api@internal"
@@ -113,8 +110,9 @@ services:
   symfony:
     user: "33:33"
     environment:
-      # Only Traefik talks to Symfony; app-network is 172.23.0.0/16 (no fixed IPAM, re-check if the network is recreated).
-      SYMFONY_TRUSTED_PROXIES: "172.23.0.0/16,${CF_IPS:?set CF_IPS in .env}"
+      # Only Traefik talks to Symfony (REMOTE_ADDR does not work in FrankenPHP worker mode); Host/Prefix are not trusted.
+      SYMFONY_TRUSTED_PROXIES: "PRIVATE_SUBNETS,${CF_IPS:?set CF_IPS in .env}"
+      SYMFONY_TRUSTED_HEADERS: "x-forwarded-for,x-forwarded-proto,x-forwarded-port"
       XDG_CONFIG_HOME: /tmp/frankenphp-config
       XDG_DATA_HOME: /tmp/frankenphp-data
     tmpfs:
@@ -250,15 +248,8 @@ services:
       - "traefik.http.routers.astro-api-post.priority=20"
       - "traefik.http.routers.astro-api-post.tls=true"
       - "traefik.http.routers.astro-api-post.tls.certresolver=myresolver"
-      - "traefik.http.routers.astro-api-post.middlewares=blog-headers@docker,blog-api-ratelimit-direct@docker,blog-api-body-limit@docker"
+      - "traefik.http.routers.astro-api-post.middlewares=blog-headers@docker,blog-api-ratelimit@docker,blog-api-body-limit@docker"
       - "traefik.http.routers.astro-api-post.service=astro"
-      - "traefik.http.routers.astro-api-post-cf.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && PathPrefix(`/api/`) && Method(`POST`) && HeaderRegexp(`Cf-Connecting-Ip`, `.+`)"
-      - "traefik.http.routers.astro-api-post-cf.entrypoints=websecure"
-      - "traefik.http.routers.astro-api-post-cf.priority=21"
-      - "traefik.http.routers.astro-api-post-cf.tls=true"
-      - "traefik.http.routers.astro-api-post-cf.tls.certresolver=myresolver"
-      - "traefik.http.routers.astro-api-post-cf.middlewares=blog-headers@docker,blog-api-ratelimit-cf@docker,blog-api-body-limit@docker"
-      - "traefik.http.routers.astro-api-post-cf.service=astro"
       - "traefik.http.services.astro.loadbalancer.server.port=4321"
 
   geoip-updater:

@@ -60,6 +60,7 @@ func (h *PostLikeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		req.DeviceMemory = nil
 	}
+	// One like per IP: visitors behind a shared address (office, CGNAT) share it.
 	liked, err := h.likes.Toggle(r.Context(), postID, clientIP, req.DeviceMemory)
 	if err != nil {
 		h.logger.Error("toggle like failed", slog.String("error", err.Error()))
