@@ -1,0 +1,64 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}Документы{% endblock %}
+
+{% block content %}
+    <div class="content-wrapper">
+        <section class="content-header">
+            <h1>
+                Документы
+                <small>политика и другие тексты сайта в Markdown</small>
+            </h1>
+            <ol class="breadcrumb">
+                <li><a href="{{ path('admin_dashboard') }}"><i class="fa fa-dashboard"></i> Home</a></li>
+                <li class="active">Документы</li>
+            </ol>
+        </section>
+
+        <section class="content">
+            <div class="box">
+                <div class="box-body">
+                    {% for message in app.flashes('success') %}
+                        <div class="alert alert-success alert-dismissible">
+                            <button type="button" class="close" data-dismiss="alert" aria-hidden="true">&times;</button>
+                            <p>{{ message }}</p>
+                        </div>
+                    {% endfor %}
+
+                    <table class="table table-bordered table-striped">
+                        <thead>
+                        <tr>
+                            <th>Slug</th>
+                            <th>Язык</th>
+                            <th>Заголовок</th>
+                            <th>Версия</th>
+                            <th>Обновлён</th>
+                            <th>Действия</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        {% for document in documents %}
+                            <tr>
+                                <td>{{ document.slug }}</td>
+                                <td>{{ document.locale }}</td>
+                                <td>{{ document.title }}</td>
+                                <td>{{ document.version }}</td>
+                                <td>{{ document.updatedAt|date('Y-m-d H:i', 'Europe/Moscow') }}</td>
+                                <td>
+                                    <a href="{{ path('admin_documents_edit', {slug: document.slug, locale: document.locale}) }}" title="Редактировать">
+                                        <i class="fas fa-pencil-alt"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        {% else %}
+                            <tr>
+                                <td colspan="6" class="text-center">Документов нет.</td>
+                            </tr>
+                        {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+    </div>
+{% endblock %}

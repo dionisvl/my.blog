@@ -17,6 +17,8 @@ type PostRepository interface {
 	FindPublishedBySlug(ctx context.Context, slug string) (*model.Post, error)
 	FindFeatured(ctx context.Context, limit int) ([]model.Post, error)
 	FindRecentPublished(ctx context.Context, limit int) ([]model.Post, error)
+	// FindRandomPublished returns one random published post, or nil when there is none.
+	FindRandomPublished(ctx context.Context) (*model.Post, error)
 	FindPublishedByCategorySlugPaginated(ctx context.Context, slug string, page, perPage int) ([]model.Post, int, error)
 	FindPublishedByTagSlugPaginated(ctx context.Context, slug string, page, perPage int) ([]model.Post, int, error)
 	SearchPublished(ctx context.Context, query string, limit int) ([]model.Post, error)
@@ -117,6 +119,28 @@ func (r *postRepository) FindFeatured(ctx context.Context, limit int) ([]model.P
 		return nil, err
 	}
 	return posts, nil
+}
+
+// A few hundred posts: ORDER BY random() is a sub-millisecond scan, no cache or sampling needed.
+func (r *postRepository) FindRandomPublished(ctx context.Context) (*model.Post, error) {
+	var posts []model.Post
+	err := r.db.NewSelect().
+		Model(&posts).
+		Relation("Author").
+		Relation("Category").
+		Where("p.status = ?", false).
+		Where(publishedVisibilityExpr).
+		OrderExpr("random()").
+		Limit(1).
+		Scan(ctx)
+	if err != nil || len(posts) == 0 {
+		return nil, err
+	}
+	resolveImages(posts)
+	if err := r.attachDerivedFields(ctx, posts); err != nil {
+		return nil, err
+	}
+	return &posts[0], nil
 }
 
 func (r *postRepository) FindRecentPublished(ctx context.Context, limit int) ([]model.Post, error) {

@@ -261,22 +261,14 @@ func (t *TestDB) migrate(tb testing.TB, ctx context.Context) {
 			created_at  TIMESTAMP NOT NULL DEFAULT NOW(),
 			updated_at  TIMESTAMP NOT NULL DEFAULT NOW()
 		)`,
-		`CREATE TABLE IF NOT EXISTS incomings (
-			id         SERIAL PRIMARY KEY,
-			name       TEXT NOT NULL,
-			email      TEXT,
-			phone      TEXT,
-			message    TEXT NOT NULL,
-			status     INT NOT NULL DEFAULT 0,
-			created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-			updated_at TIMESTAMP NOT NULL DEFAULT NOW()
-		)`,
-		`CREATE TABLE IF NOT EXISTS subscriptions (
-			id         SERIAL PRIMARY KEY,
-			email      VARCHAR(255) NOT NULL UNIQUE,
-			token      VARCHAR(255),
-			created_at TIMESTAMP NOT NULL DEFAULT NOW(),
-			updated_at TIMESTAMP NOT NULL DEFAULT NOW()
+		`CREATE TABLE IF NOT EXISTS legal_documents (
+			slug       VARCHAR(64) NOT NULL,
+			locale     VARCHAR(8) NOT NULL,
+			title      VARCHAR(300) NOT NULL,
+			body_md    TEXT NOT NULL,
+			version    INT NOT NULL DEFAULT 1,
+			updated_at TIMESTAMP(0) WITH TIME ZONE NOT NULL DEFAULT CURRENT_TIMESTAMP,
+			PRIMARY KEY (slug, locale)
 		)`,
 	}
 

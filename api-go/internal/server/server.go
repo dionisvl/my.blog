@@ -24,9 +24,8 @@ func NewRouter(
 	aphorismRepo repository.AphorismRepository,
 	commentRepo repository.CommentRepository,
 	postLikeRepo repository.PostLikeRepository,
-	incomingRepo repository.IncomingRepository,
-	subscriptionRepo repository.SubscriptionRepository,
 	articleRepo repository.ArticleRepository,
+	legalDocumentRepo repository.LegalDocumentRepository,
 ) *chi.Mux {
 	r := chi.NewRouter()
 
@@ -52,19 +51,19 @@ func NewRouter(
 
 	healthHandler := handler.NewHealthHandler()
 	homeHandler := handler.NewHomeHandler(postRepo, categoryRepo, logger)
+	randomPostHandler := handler.NewRandomPostHandler(postRepo, logger)
 	postHandler := handler.NewPostHandler(postRepo, categoryRepo, aphorismRepo, logger)
 	articleHandler := handler.NewArticleHandler(postRepo, articleRepo, categoryRepo, aphorismRepo, logger)
 	searchHandler := handler.NewSearchHandler(postRepo, logger)
 	tagHandler := handler.NewTagHandler(postRepo, tagRepo, logger)
 	categoryHandler := handler.NewCategoryHandler(postRepo, categoryRepo, logger)
 	contactsHandler := handler.NewContactsHandler(cfg.App.MainHost, cfg.App.ContactEmail)
+	legalDocumentHandler := handler.NewLegalDocumentHandler(legalDocumentRepo, logger)
 	commentHandler := handler.NewCommentHandler(commentRepo, logger)
-	postLikeHandler := handler.NewPostLikeHandler(postLikeRepo, logger)
+	postLikeHandler := handler.NewPostLikeHandler(postLikeRepo, []byte(cfg.Auth.LikeHashSecret), logger)
 	seoHandler := handler.NewSEOHandler(cfg.Files.SeoDir, cfg.App.MainHost, logger, articleRepo)
 	model.MediaBaseURL = cfg.Files.MediaBaseURL
 	storageHandler := handler.NewStorageHandler(cfg.Files.StorageDir)
-	incomingHandler := handler.NewIncomingHandler(incomingRepo, logger)
-	subscribeHandler := handler.NewSubscribeHandler(subscriptionRepo, logger)
 
 	r.Get("/sitemap.xml", seoHandler.ServeHTTP)
 	r.Get("/robots.txt", seoHandler.ServeHTTP)
@@ -78,6 +77,7 @@ func NewRouter(
 			r.Use(mw.APIKeyAuth(cfg.Auth.APIKey))
 
 			r.Get("/", homeHandler.ServeHTTP)
+			r.Get("/random-post", randomPostHandler.ServeHTTP)
 			r.Get("/post/{slug}", postHandler.ServeHTTP)
 			r.Get("/post/{slug}/resolve", articleHandler.Resolve)
 			r.Get("/post/{slug}/locale/{locale}", articleHandler.Locale)
@@ -85,10 +85,9 @@ func NewRouter(
 			r.Get("/tag/{slug}", tagHandler.ServeHTTP)
 			r.Get("/category/{slug}", categoryHandler.ServeHTTP)
 			r.Get("/contacts", contactsHandler.ServeHTTP)
-			r.Post("/contacts", incomingHandler.ServeHTTP)
+			r.Get("/legal/{slug}", legalDocumentHandler.ServeHTTP)
 			r.Post("/comment", commentHandler.ServeHTTP)
 			r.Post("/postlike/{postId}", postLikeHandler.ServeHTTP)
-			r.Post("/subscribe", subscribeHandler.ServeHTTP)
 		})
 	})
 

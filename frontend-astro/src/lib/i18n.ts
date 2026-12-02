@@ -30,6 +30,7 @@ export interface Messages {
     postComment: string;
     commentFailed: string;
     commentSoon: string;
+    commentNotice: string;
     shareTelegram: string;
     shareX: string;
     shareLinkedIn: string;
@@ -57,7 +58,7 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
     footer: {
       contactInfo: "Contact Info",
       testimonials: "Testimonials",
-      customCategory: "Custom Category Post",
+      customCategory: "Random post",
       privacy: "Privacy Policy",
       tagline:
         "Stay updated with the latest trends in Web3 development, software engineering tips, and best coding practices for modern applications.",
@@ -74,6 +75,8 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
       postComment: "Post Comment",
       commentFailed: "Failed to post comment.",
       commentSoon: "your comment will be added soon",
+      commentNotice:
+        "Comments are anonymous. Please do not include personal data.",
       shareTelegram: "Share on Telegram",
       shareX: "Share on X (Twitter)",
       shareLinkedIn: "Share on LinkedIn",
@@ -99,7 +102,7 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
     footer: {
       contactInfo: "Контакты",
       testimonials: "Отзывы",
-      customCategory: "Избранная категория",
+      customCategory: "Случайная статья",
       privacy: "Политика конфиденциальности",
       tagline:
         "Следите за новостями Web3-разработки, советами по программной инженерии и лучшими практиками создания современных приложений.",
@@ -116,6 +119,8 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
       postComment: "Отправить",
       commentFailed: "Не удалось отправить комментарий.",
       commentSoon: "ваш комментарий скоро появится",
+      commentNotice:
+        "Комментарии анонимны. Не указывайте в тексте личные данные.",
       shareTelegram: "Поделиться в Telegram",
       shareX: "Поделиться в X (Twitter)",
       shareLinkedIn: "Поделиться в LinkedIn",

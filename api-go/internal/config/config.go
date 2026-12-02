@@ -1,6 +1,8 @@
 package config
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"net/netip"
@@ -45,6 +47,8 @@ type DatabaseConfig struct {
 
 type AuthConfig struct {
 	APIKey string `mapstructure:"api_key"`
+	// LikeHashSecret keys the HMAC that replaces client IPs in posts_likes; required in prod, random per process otherwise.
+	LikeHashSecret string `mapstructure:"like_hash_secret"`
 }
 
 type AppConfig struct {
@@ -81,6 +85,7 @@ func Load() (*Config, error) {
 
 	_ = v.BindEnv("database.url", "DATABASE_URL")
 	_ = v.BindEnv("auth.api_key", "API_KEY")
+	_ = v.BindEnv("auth.like_hash_secret", "LIKE_HASH_SECRET")
 	_ = v.BindEnv("app.env", "APP_ENV")
 	_ = v.BindEnv("app.main_host", "MAIN_HOST")
 	_ = v.BindEnv("app.contact_email", "CONTACT_EMAIL")
@@ -103,6 +108,13 @@ func Load() (*Config, error) {
 	if err := validate(&cfg); err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(cfg.Auth.LikeHashSecret) == "" {
+		key := make([]byte, 32)
+		if _, err := rand.Read(key); err != nil {
+			return nil, err
+		}
+		cfg.Auth.LikeHashSecret = hex.EncodeToString(key)
+	}
 	if strings.TrimSpace(cfg.App.ContactEmail) == "" {
 		cfg.App.ContactEmail = "info@" + cfg.App.MainHost
 	}
@@ -116,6 +128,9 @@ func validate(cfg *Config) error {
 	}
 	if strings.TrimSpace(cfg.App.MainHost) == "" {
 		return errors.New("MAIN_HOST must not be empty")
+	}
+	if cfg.App.Env == "prod" && strings.TrimSpace(cfg.Auth.LikeHashSecret) == "" {
+		return errors.New("LIKE_HASH_SECRET must not be empty in prod")
 	}
 	for _, prefix := range cfg.Server.TrustedProxies {
 		if _, err := netip.ParsePrefix(prefix); err != nil {

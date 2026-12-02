@@ -119,3 +119,12 @@ export interface ContactsResponse {
   phone?: string;
   website?: string;
 }
+
+export interface LegalDocument {
+  slug: string;
+  locale: string;
+  title: string;
+  body_md: string;
+  version: number;
+  updated_at: string;
+}

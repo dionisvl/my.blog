@@ -1,9 +1,10 @@
 ---
 import { PUBLIC_SITE_URL } from "astro:env/client";
-import type { Post } from "../lib/types";
+import { CONTACT_ADDRESS } from "astro:env/server";
 import type { ArticleLocale } from "../contracts/article-blocks/v1/types";
 import { LANGUAGE_LABELS, messagesFor } from "../lib/i18n";
 import { preferredLanguage } from "../lib/host";
+import { getCachedRandomPost } from "../lib/api";
 import { absoluteUrl, canonicalFor } from "../lib/url";
 import { isGeoIpLocaleRoutingEnabled } from "../lib/geoip-config";
 import "../styles/global.css";
@@ -14,7 +15,6 @@ interface Props {
   image?: string;
   ogType?: string;
   canonical?: string;
-  footerPost?: Post;
   /** Page language; the old site pages stay English. */
   lang?: ArticleLocale;
   /** Mutual hreflang links of the published language versions (site-relative paths). */
@@ -29,13 +29,14 @@ const {
   image,
   ogType = "website",
   canonical,
-  footerPost,
   lang = "en",
   alternates = [],
   articleSlug,
 } = Astro.props;
 
 const m = messagesFor(lang);
+// The footer post is decoration: an API failure must not break the page.
+const randomPost = (await getCachedRandomPost(lang)) ?? undefined;
 
 // Article pages offer only the languages that article is published in; other pages offer every site language.
 const switcherLocales = (
@@ -54,9 +55,7 @@ const showGeoIpAttribution = isGeoIpLocaleRoutingEnabled();
 const siteHost = Astro.url.hostname || "web3main.pro";
 const siteUrl = PUBLIC_SITE_URL || `https://${siteHost}`;
 const siteName = "Web3 Blog";
-const orgName = "Web3main LLC";
-const orgEmail = `info@${siteHost}`;
-const orgPhone = "+123 456 78900";
+const orgEmail = "info@web3main.pro";
 const orgLogo = absoluteUrl("/storage/blog_images/logo.png");
 const defaultDescription = m.defaultDescription;
 const metaDescription = description ? description.trim() : defaultDescription;
@@ -69,16 +68,14 @@ const canonicalUrl = canonical || canonicalFor(Astro.url.pathname);
 const organizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
-  name: orgName,
+  name: siteName,
   url: siteUrl,
   logo: orgLogo,
   email: orgEmail,
-  telephone: orgPhone,
   sameAs: ["https://t.me/+17JT99yABvI0OGZi"],
   contactPoint: [
     {
       "@type": "ContactPoint",
-      telephone: orgPhone,
       email: orgEmail,
       contactType: "customer support",
       areaServed: "Worldwide",
@@ -94,7 +91,7 @@ const websiteSchema = {
   url: siteUrl,
   publisher: {
     "@type": "Organization",
-    name: orgName,
+    name: siteName,
     logo: {
       "@type": "ImageObject",
       url: orgLogo,
@@ -140,7 +137,7 @@ const currentYear = new Date().getFullYear();
       name="googlebot"
       content="index,follow,max-snippet:-1,max-image-preview:large,max-video-preview:-1"
     />
-    <meta name="author" content={orgName} />
+    <meta name="author" content={siteName} />
 
     <title>{metaTitle}</title>
 
@@ -174,7 +171,7 @@ const currentYear = new Date().getFullYear();
     <!-- Font Awesome -->
     <link
       rel="stylesheet"
-      href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css"
+      href="/vendor/fontawesome/css/all.min.css"
       media="print"
       onload="this.media='all'"
     />
@@ -185,7 +182,7 @@ const currentYear = new Date().getFullYear();
     <slot name="head_extra" />
   </head>
 
-  <body class="bg-gray-900 text-gray-100">
+  <body class="flex min-h-screen flex-col bg-gray-900 text-gray-100">
     <!-- Navigation -->
     <nav class="sticky top-0 z-50 border-b border-gray-700 bg-gray-800">
       <div class="relative container mx-auto flex items-center justify-between px-4 py-2">
@@ -351,7 +348,7 @@ const currentYear = new Date().getFullYear();
     </nav>
 
     <!-- Main Content -->
-    <main role="main">
+    <main role="main" class="flex-1">
       <div class="mt-6 bg-gray-900">
         <div class="container mx-auto max-w-7xl px-4">
           <div class="flex flex-wrap">
@@ -382,11 +379,10 @@ const currentYear = new Date().getFullYear();
               <h4 class="mb-2 text-lg font-semibold uppercase">
                 {m.footer.contactInfo}
               </h4>
-              <p class="mb-1 text-gray-300">
-                10 Rustaveli Avenue, Tbilisi, Georgia
-              </p>
-              <p class="mb-1 text-gray-300">Phone: +123 456 78900</p>
-              <p class="text-gray-300">info@{siteHost}</p>
+              {CONTACT_ADDRESS && (
+                <p class="mb-1 text-gray-300">{CONTACT_ADDRESS}</p>
+              )}
+              <p class="text-gray-300">{orgEmail}</p>
             </div>
           </div>
 
@@ -419,13 +415,13 @@ const currentYear = new Date().getFullYear();
             <h3 class="mb-4 text-lg font-semibold uppercase">
               {m.footer.customCategory}
             </h3>
-            {footerPost ? (
+            {randomPost ? (
               <div class="flex items-start">
                 <div class="mr-3 flex-shrink-0">
-                  <a href={`/post/${footerPost.slug}`}>
+                  <a href={`/post/${randomPost.slug}`}>
                     <img
-                      src={footerPost.image_url}
-                      alt={footerPost.title}
+                      src={randomPost.image_url}
+                      alt={randomPost.title}
                       loading="lazy"
                       class="h-20 w-20 rounded object-cover"
                     />
@@ -433,13 +429,13 @@ const currentYear = new Date().getFullYear();
                 </div>
                 <div>
                   <a
-                    href={`/post/${footerPost.slug}`}
+                    href={`/post/${randomPost.slug}`}
                     class="font-medium text-white hover:text-blue-300"
                   >
-                    {footerPost.title}
+                    {randomPost.title}
                   </a>
                   <p class="mt-1 text-sm text-gray-400">
-                    {formatFooterDate(footerPost.created_at)}
+                    {formatFooterDate(randomPost.created_at)}
                   </p>
                 </div>
               </div>
@@ -454,7 +450,7 @@ const currentYear = new Date().getFullYear();
       <div class="mt-8 bg-gray-900 py-4">
         <div class="container mx-auto px-4">
           <div class="text-center text-gray-400">
-            &copy; 2019-{currentYear}
+            &copy; 2019-{currentYear}{" "}
             <a href="#" class="hover:text-white">
               Web3 blog,{" "}
             </a>{" "}
@@ -464,7 +460,7 @@ const currentYear = new Date().getFullYear();
               Astro
             </a>
             &nbsp;·&nbsp;
-            <a href="/privacy/" class="text-blue-400 hover:text-blue-300">
+            <a href="/legal/privacy" class="text-blue-400 hover:text-blue-300">
               {m.footer.privacy}
             </a>
             {showGeoIpAttribution && (
@@ -487,10 +483,6 @@ const currentYear = new Date().getFullYear();
     <!-- Front-end behaviour: likes, lazy loading -->
     <script src="/js/front.js" defer></script>
     <script src="/js/lazy-load.js" defer></script>
-    <script
-      src="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/js/all.min.js"
-      defer
-    ></script>
 
     <slot name="javascripts" />
   </body>

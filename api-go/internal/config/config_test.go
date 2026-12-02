@@ -14,11 +14,13 @@ func TestLoad(t *testing.T) {
 		name     string
 		apiKey   string
 		mainHost string
+		likeKey  string
 		wantErr  string
 	}{
-		{name: "valid", apiKey: "secret", mainHost: "example.com"},
-		{name: "empty API key", apiKey: "", mainHost: "example.com", wantErr: "API_KEY must not be empty"},
-		{name: "empty main host", apiKey: "secret", mainHost: "", wantErr: "MAIN_HOST must not be empty"},
+		{name: "valid", apiKey: "secret", mainHost: "example.com", likeKey: "like-key"},
+		{name: "empty API key", apiKey: "", mainHost: "example.com", likeKey: "like-key", wantErr: "API_KEY must not be empty"},
+		{name: "empty main host", apiKey: "secret", mainHost: "", likeKey: "like-key", wantErr: "MAIN_HOST must not be empty"},
+		{name: "empty like hash secret in prod", apiKey: "secret", mainHost: "example.com", wantErr: "LIKE_HASH_SECRET must not be empty in prod"},
 	}
 
 	for _, tt := range tests {
@@ -28,6 +30,7 @@ func TestLoad(t *testing.T) {
 			chdir(t, dir)
 			t.Setenv("API_KEY", tt.apiKey)
 			t.Setenv("MAIN_HOST", tt.mainHost)
+			t.Setenv("LIKE_HASH_SECRET", tt.likeKey)
 
 			cfg, err := Load()
 
@@ -41,6 +44,7 @@ func TestLoad(t *testing.T) {
 			assert.Equal(t, tt.apiKey, cfg.Auth.APIKey)
 			assert.Equal(t, "prod", cfg.App.Env)
 			assert.Equal(t, tt.mainHost, cfg.App.MainHost)
+			assert.Equal(t, tt.likeKey, cfg.Auth.LikeHashSecret)
 		})
 	}
 }
@@ -63,6 +67,7 @@ func TestLoadContactEmail(t *testing.T) {
 			t.Setenv("API_KEY", "secret")
 			t.Setenv("MAIN_HOST", "example.com")
 			t.Setenv("CONTACT_EMAIL", tt.env)
+			t.Setenv("LIKE_HASH_SECRET", "like-key")
 
 			cfg, err := Load()
 
@@ -83,6 +88,20 @@ func TestLoadRejectsInvalidTrustedProxy(t *testing.T) {
 
 	assert.ErrorContains(t, err, `TRUSTED_PROXIES: invalid CIDR "not-a-cidr"`)
 	assert.Nil(t, cfg)
+}
+
+func TestLoadGeneratesLikeHashSecretOutsideProd(t *testing.T) {
+	dir := t.TempDir()
+	writeConfigFile(t, dir, "app:\n  env: dev\n")
+	chdir(t, dir)
+	t.Setenv("API_KEY", "secret")
+	t.Setenv("MAIN_HOST", "example.com")
+	t.Setenv("LIKE_HASH_SECRET", "")
+
+	cfg, err := Load()
+
+	require.NoError(t, err)
+	assert.Len(t, cfg.Auth.LikeHashSecret, 64)
 }
 
 func writeConfigFile(t *testing.T, dir, content string) {

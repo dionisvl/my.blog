@@ -44,6 +44,16 @@ export default defineConfig({
     schema: {
       API_URL: envField.string({ context: "server", access: "secret" }),
       API_KEY: envField.string({ context: "server", access: "secret" }),
+      CONTACT_ADDRESS: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
+      CONTACT_HOURS: envField.string({
+        context: "server",
+        access: "secret",
+        optional: true,
+      }),
       PUBLIC_SITE_URL: envField.string({
         context: "client",
         access: "public",
