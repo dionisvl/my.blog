@@ -41,7 +41,6 @@ final class ValidationExceptionSubscriber implements EventSubscriberInterface
             && !str_starts_with($path, '/admin/categories')
             && !str_starts_with($path, '/admin/tags')
             && !str_starts_with($path, '/admin/users')
-            && !str_starts_with($path, '/admin/subscribers')
             && !str_starts_with($path, '/admin/portfolios')
             && !str_starts_with($path, '/admin/frontparts')
         ) {

@@ -35,6 +35,10 @@ func (f *fakePostRepo) FindFeatured(ctx context.Context, limit int) ([]model.Pos
 	return []model.Post{}, nil
 }
 
+func (f *fakePostRepo) FindRandomPublished(ctx context.Context) (*model.Post, error) {
+	return nil, nil
+}
+
 func (f *fakePostRepo) FindRecentPublished(ctx context.Context, limit int) ([]model.Post, error) {
 	return []model.Post{}, nil
 }

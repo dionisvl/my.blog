@@ -14,3 +14,5 @@
 !README.md
 # Vendored contract copy must stay byte-identical with api-go and api-symfony
 /src/contracts
+# Vendored third-party assets
+/public/vendor

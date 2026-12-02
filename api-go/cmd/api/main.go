@@ -8,6 +8,7 @@ import (
 	"os"
 	"os/signal"
 	"syscall"
+	"time"
 
 	"api-go/internal/config"
 	"api-go/internal/model"
@@ -46,11 +47,20 @@ func main() {
 	aphorismRepo := repository.NewAphorismRepository(db)
 	commentRepo := repository.NewCommentRepository(db)
 	postLikeRepo := repository.NewPostLikeRepository(db)
-	incomingRepo := repository.NewIncomingRepository(db)
-	subscriptionRepo := repository.NewSubscriptionRepository(db)
 	articleRepo := repository.NewArticleRepository(db)
+	legalDocumentRepo := repository.NewLegalDocumentRepository(db)
 
-	router := server.NewRouter(logger, cfg, postRepo, categoryRepo, tagRepo, aphorismRepo, commentRepo, postLikeRepo, incomingRepo, subscriptionRepo, articleRepo)
+	// Like hashes may live only 24 hours: erase older ones at start and every 10 minutes.
+	go func() {
+		for {
+			if _, err := postLikeRepo.EraseOldHashes(ctx); err != nil {
+				logger.Error("erasing old like hashes failed", slog.String("error", err.Error()))
+			}
+			time.Sleep(10 * time.Minute)
+		}
+	}()
+
+	router := server.NewRouter(logger, cfg, postRepo, categoryRepo, tagRepo, aphorismRepo, commentRepo, postLikeRepo, articleRepo, legalDocumentRepo)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.Server.Port),

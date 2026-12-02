@@ -1,0 +1,23 @@
+---
+export const prerender = false;
+
+import LegalPage from "../../components/LegalPage.astro";
+import { ApiClientError, getLegalDocument } from "../../lib/api";
+import { preferredLanguage } from "../../lib/host";
+
+const slug = Astro.params.slug ?? "";
+const lang = preferredLanguage(Astro.request, Astro.url.hostname) ?? "en";
+
+let doc = null;
+try {
+  doc = await getLegalDocument(slug, lang);
+} catch (error) {
+  if (error instanceof ApiClientError && error.status === 404) {
+    return Astro.rewrite("/404");
+  }
+  Astro.response.status = 503;
+  Astro.response.headers.set("Cache-Control", "no-store");
+}
+---
+
+<LegalPage doc={doc} lang={lang} />

@@ -1,6 +1,10 @@
 @import "tailwindcss";
 
 @layer base {
+  html {
+    scrollbar-gutter: stable;
+  }
+
   body {
     @apply bg-gray-900 text-gray-100;
   }
@@ -23,6 +27,32 @@
   --tw-prose-bold: theme("colors.gray.100");
   --tw-prose-code: theme("colors.gray.200");
   --tw-prose-pre-bg: theme("colors.gray.800");
+}
+
+/* Markdown of legal documents (privacy policy): the look of the former hand-written page. */
+.legal-body {
+  @apply space-y-4 leading-relaxed text-gray-300;
+}
+
+.legal-body a {
+  @apply text-blue-400 hover:text-blue-300;
+}
+
+.legal-body h2,
+.legal-body h3 {
+  @apply pt-2 font-bold text-white;
+}
+
+.legal-body h2 {
+  @apply text-xl;
+}
+
+.legal-body ul {
+  @apply list-disc space-y-2 pl-6;
+}
+
+.legal-body ol {
+  @apply list-decimal space-y-2 pl-6;
 }
 
 #navbarMenu {

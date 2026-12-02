@@ -21,7 +21,7 @@ FROM deps AS source
 
 ARG PUBLIC_SITE_URL=https://web3main.pro
 ARG PUBLIC_SITE_TITLE=web3main.pro
-ARG PUBLIC_SITE_AUTHOR="Web3main LLC"
+ARG PUBLIC_SITE_AUTHOR="Web3 Blog"
 ARG PUBLIC_SITE_DESC="Stay updated with the latest trends in Web3 development, software engineering tips, and best coding practices for modern applications."
 ARG PUBLIC_GOOGLE_SITE_VERIFICATION=""
 

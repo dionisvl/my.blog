@@ -36,9 +36,17 @@
     }
     header @images Cache-Control "public, max-age=2592000"
 
+    # No client addresses in the access log: drop the peer IP and the request headers (X-Real-Ip, X-Forwarded-For).
     log {
-        format json {
-            time_format iso8601
+        format filter {
+            wrap json {
+                time_format iso8601
+            }
+            fields {
+                request>remote_ip delete
+                request>client_ip delete
+                request>headers delete
+            }
         }
         level info
         output stdout

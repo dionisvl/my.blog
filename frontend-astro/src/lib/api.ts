@@ -5,6 +5,8 @@ import type {
   TagResponse,
   CategoryResponse,
   SearchResponse,
+  Post,
+  LegalDocument,
 } from "./types";
 
 export class ApiClientError extends Error {
@@ -64,6 +66,28 @@ function langQuery(lang?: string): string {
   return lang ? `&lang=${encodeURIComponent(lang)}` : "";
 }
 
+const randomPostCache = new Map<string, { post: Post | null; at: number }>();
+
+/** Random post for the footer, cached per language for a minute; a failed refresh keeps the last value. */
+export async function getCachedRandomPost(lang = "en"): Promise<Post | null> {
+  const hit = randomPostCache.get(lang);
+  if (hit && Date.now() - hit.at < 60_000) return hit.post;
+  const post = await getRandomPost(lang).catch(() => hit?.post ?? null);
+  randomPostCache.set(lang, { post, at: Date.now() });
+  return post;
+}
+
+export async function getRandomPost(lang?: string): Promise<Post | null> {
+  const query = lang ? `?lang=${encodeURIComponent(lang)}` : "";
+  // Decorative footer block: give up after a second rather than delay the page.
+  const signal = AbortSignal.timeout(1000);
+  return (
+    await apiFetch<{ post: Post | null }>(`/api/random-post${query}`, {
+      signal,
+    })
+  ).post;
+}
+
 export function getHome(page = 1, lang?: string): Promise<HomeResponse> {
   return apiFetch<HomeResponse>(`/api/?page=${page}${langQuery(lang)}`);
 }
@@ -104,6 +128,15 @@ export function getCategory(
 export function search(q: string, lang?: string): Promise<SearchResponse> {
   return apiFetch<SearchResponse>(
     `/api/search?q=${encodeURIComponent(q)}${langQuery(lang)}`
+  );
+}
+
+export function getLegalDocument(
+  slug: string,
+  lang: string
+): Promise<LegalDocument> {
+  return apiFetch<LegalDocument>(
+    `/api/legal/${encodeURIComponent(slug)}?lang=${encodeURIComponent(lang)}`
   );
 }
 

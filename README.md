@@ -55,7 +55,7 @@ read with Dozzle. See [Docs](Docs/Readme.md).
 | `api-symfony/`    | Admin panel: Symfony 7.4 on FrankenPHP (worker mode), Doctrine ORM, AdminLTE             | —                                    |
 
 The admin covers posts, modular multilingual articles, comments, users, categories, tags,
-products, orders, portfolio, subscribers and contact messages. Articles are stored as typed
+products, orders and portfolio. Articles are stored as typed
 blocks validated against a shared [JSON contract](api-symfony/contracts/article-blocks/v1/CONTRACT.md).
 
 ### api-go design notes
@@ -107,10 +107,9 @@ All `/api/*` routes except `/api/health` require an `X-API-Key` header.
 | GET    | `/api/category/{slug}`                  | Posts by category                       |
 | GET    | `/api/tag/{slug}`                       | Posts by tag                            |
 | GET    | `/api/contacts`                         | Contact details                         |
-| POST   | `/api/contacts`                         | Contact form                            |
+| GET    | `/api/legal/{slug}`                     | Legal document (Markdown), `?lang=`     |
 | POST   | `/api/comment`                          | Submit a comment                        |
 | POST   | `/api/postlike/{postId}`                | Toggle a like                           |
-| POST   | `/api/subscribe`                        | Newsletter signup                       |
 
 `api-go` also serves `/sitemap.xml`, `/robots.txt`, `/llms.txt` (per-domain files) and static
 uploads under `/storage/*`. Details: [api-go/Readme.md](api-go/Readme.md).

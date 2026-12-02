@@ -1,0 +1,62 @@
+---
+import Layout from "../layouts/Layout.astro";
+import Sidebar from "./Sidebar.astro";
+import { getHome } from "../lib/api";
+import type { LegalDocument } from "../lib/types";
+import {
+  formatLegalEdition,
+  legalDescription,
+  renderLegalMarkdown,
+} from "../lib/legal";
+import type { ArticleLocale } from "../contracts/article-blocks/v1/types";
+
+interface Props {
+  /** null when the API failed: the page says the document is unavailable. */
+  doc: LegalDocument | null;
+  lang: ArticleLocale;
+}
+
+const { doc, lang } = Astro.props;
+
+// The sidebar is optional: the document renders without it.
+const home = await getHome(1, lang).catch(() => null);
+
+const unavailable =
+  lang === "ru"
+    ? "Документ временно недоступен"
+    : "The document is temporarily unavailable";
+---
+
+<Layout
+  title={`${doc?.title ?? unavailable} - Web3 Blog`}
+  description={doc ? legalDescription(doc.body_md) : unavailable}
+  lang={lang}
+>
+  <div class="w-full pr-0 md:w-3/4 md:pr-6">
+    <div class="rounded-lg border border-gray-700 bg-gray-800 p-6 shadow-sm">
+      {doc ? (
+        <>
+          <h1 class="mb-2 text-2xl font-bold text-white">{doc.title}</h1>
+          <p class="mb-6 text-sm text-gray-500">
+            {formatLegalEdition(doc.updated_at, doc.version, lang)}
+          </p>
+          <div
+            class="prose legal-body"
+            set:html={renderLegalMarkdown(doc.body_md)}
+          />
+        </>
+      ) : (
+        <p class="text-gray-300">{unavailable}</p>
+      )}
+    </div>
+  </div>
+
+  {home && (
+    <Sidebar
+      categories={home.categories}
+      featuredPosts={home.featured_posts}
+      recentPosts={home.recent_posts}
+      lang={lang}
+    />
+  )}
+</Layout>

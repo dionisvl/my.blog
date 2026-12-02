@@ -1,0 +1,43 @@
+{% extends 'admin/layout.html.twig' %}
+
+{% block title %}{{ document.title }} ({{ document.locale }}){% endblock %}
+
+{% block content %}
+    <div class="content-wrapper">
+        <section class="content-header">
+            <h1>
+                {{ document.title }}
+                <small>{{ document.slug }} · {{ document.locale }} · версия {{ document.version }}</small>
+            </h1>
+            <ol class="breadcrumb">
+                <li><a href="{{ path('admin_dashboard') }}"><i class="fa fa-dashboard"></i> Home</a></li>
+                <li><a href="{{ path('admin_documents_index') }}">Документы</a></li>
+                <li class="active">{{ document.slug }} ({{ document.locale }})</li>
+            </ol>
+        </section>
+
+        <section class="content">
+            <form action="{{ path('admin_documents_update', {slug: document.slug, locale: document.locale}) }}" method="POST">
+                <div class="box">
+                    <div class="box-body">
+                        <div class="form-group">
+                            <label for="title">Заголовок</label>
+                            <input type="text" class="form-control" id="title" name="title" maxlength="300" required
+                                   value="{{ document.title }}">
+                        </div>
+                        <div class="form-group">
+                            <label for="body_md">Текст (Markdown; HTML-теги на сайте не выводятся)</label>
+                            <textarea class="form-control" id="body_md" name="body_md" rows="30" required
+                                      style="font-family: monospace; min-height: 60vh; resize: vertical;">{{ document.bodyMd }}</textarea>
+                            <p class="help-block">Абзацы разделяются пустой строкой; ссылка: [текст](https://адрес). Версия растёт, только если изменён заголовок или текст.</p>
+                        </div>
+                    </div>
+                    <div class="box-footer">
+                        <a href="{{ path('admin_documents_index') }}" class="btn btn-default">Назад</a>
+                        <button type="submit" class="btn btn-warning pull-right">Сохранить</button>
+                    </div>
+                </div>
+            </form>
+        </section>
+    </div>
+{% endblock %}

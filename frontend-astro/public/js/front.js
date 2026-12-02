@@ -7,10 +7,7 @@ class Likes {
   static toggle(element, event) {
     event.preventDefault();
     let post_id = element.dataset.post_id;
-    let device_memory = navigator.deviceMemory || 0;
-    let response = request("/api/postlike/" + post_id, "POST", {
-      device_memory: device_memory,
-    });
+    let response = request("/api/postlike/" + post_id, "POST", {});
 
     response.then(data => {
       if (data.status === "ok") {
@@ -30,9 +27,9 @@ class Likes {
     like_button_count.innerHTML = parseInt(like_button_count.innerHTML) + 1;
 
     let heart = document.querySelector(
-      "a[data-post_id='" + post_id + "'] .svg-inline--fa"
+      "a[data-post_id='" + post_id + "'] .fa-heart"
     );
-    heart.dataset.prefix = "fas";
+    heart.classList.replace("far", "fas");
   }
 
   static unlike(post_id) {
@@ -42,9 +39,9 @@ class Likes {
     like_button_count.innerHTML = parseInt(like_button_count.innerHTML) - 1;
 
     let heart = document.querySelector(
-      "a[data-post_id='" + post_id + "'] .svg-inline--fa"
+      "a[data-post_id='" + post_id + "'] .fa-heart"
     );
-    heart.dataset.prefix = "far";
+    heart.classList.replace("fas", "far");
   }
 }
 

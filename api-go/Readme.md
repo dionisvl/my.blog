@@ -5,7 +5,7 @@ also exposes it on its own host (`API_GO_HOST`) and routes `/storage/*`, `/sitem
 `/robots.txt` and `/llms.txt` of the main host to it.
 
 It shares the PostgreSQL database with the Symfony admin and mostly reads. It writes only
-comments, likes, contact messages, subscriptions and `posts.views_count`.
+comments, likes and `posts.views_count`.
 
 ## Stack
 
@@ -39,13 +39,12 @@ No auth:
 | GET    | `/api/tag/{slug}`                  | Posts by tag, 10 per page.                                                                                   |
 | GET    | `/api/category/{slug}`             | Posts by category, 10 per page.                                                                              |
 | GET    | `/api/contacts`                    | Static contact info.                                                                                         |
-| POST   | `/api/contacts`                    | Contact form: `{name, email?, phone?, message, countMe, honeypot}`.                                          |
+| GET    | `/api/legal/{slug}`                | Legal document (e.g. `privacy`) in `?lang=ru\|en` (default `en`): Markdown body, version, update time. 404 if absent. |
 | POST   | `/api/comment`                     | New comment, pending moderation: `{message, post_id, countMe, honeypot}`.                                    |
-| POST   | `/api/postlike/{postId}`           | Toggles a like. Cookie `likedPostToday{id}` holds the like ID; a second call removes that like.              |
-| POST   | `/api/subscribe`                   | `{email}`. Returns 201, or 200 if the email is already subscribed.                                           |
+| POST   | `/api/postlike/{postId}`           | Toggles a like per client IP, no cookies. Stores only HMAC-SHA256(`LIKE_HASH_SECRET`, IP), erased after 24 h. |
 
 List endpoints accept `?lang=ru|en` (default `en`) to pick the locale of article cards.
-Anti-bot check on the POST forms: `countMe >= 3` and an empty `honeypot`.
+Anti-bot check on the comment form: `countMe >= 3` and an empty `honeypot`.
 
 ## Configuration
 
@@ -57,6 +56,7 @@ Anti-bot check on the POST forms: `countMe >= 3` and an empty `honeypot`.
 | `API_KEY`              | Secret for the `X-API-Key` header (required)                 |
 | `MAIN_HOST`            | Public host; selects the SEO files (required)                |
 | `CONTACT_EMAIL`        | Public contact address (default `info@<MAIN_HOST>`)          |
+| `LIKE_HASH_SECRET`     | HMAC key for like IP hashes (required when `APP_ENV=prod`; random per process otherwise) |
 | `APP_ENV`              | `dev` or `prod`                                              |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated origins; CORS is off when empty              |
 | `TRUSTED_PROXIES`      | Comma-separated CIDRs trusted for `X-Forwarded-For` (default: loopback and private ranges) |
