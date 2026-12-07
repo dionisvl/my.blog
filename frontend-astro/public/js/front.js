@@ -73,3 +73,29 @@ function count_keyup() {
 }
 
 globalThis.count_keyup = count_keyup;
+
+function toggleMenu() {
+  const hidden = document
+    .getElementById("navbarMenu")
+    ?.classList.toggle("hidden");
+  document
+    .querySelector('[aria-controls="navbarMenu"]')
+    ?.setAttribute("aria-expanded", String(!hidden));
+}
+
+globalThis.toggleMenu = toggleMenu;
+
+// Delegated handlers instead of inline on*="" attributes, which the CSP blocks.
+document.addEventListener("click", event => {
+  const like = event.target.closest("[data-like]");
+  if (like) return Likes.toggle(like, event);
+  if (event.target.closest("[data-menu-toggle]")) return toggleMenu();
+  if (event.target.closest("[data-history-back]")) history.back();
+});
+document.addEventListener("keyup", event => {
+  if (event.target.closest?.("[data-count-keyup]")) count_keyup();
+});
+document.addEventListener("change", event => {
+  if (event.target.matches?.("select[data-autosubmit]"))
+    event.target.form?.submit();
+});

@@ -178,7 +178,7 @@ const shareTitle = encodeURIComponent(article.title);
             <span class="mr-4 flex items-center">{post.views_count}</span>
             <a
               class="group flex w-full items-center sm:w-auto"
-              onclick="Likes.toggle(this,event);"
+              data-like
               data-post_id={post.id}
               href="#"
               title="Like"
@@ -274,7 +274,7 @@ const shareTitle = encodeURIComponent(article.title);
             rows="4"
             name="message"
             placeholder={m.article.writeComment}
-            onkeyup="count_keyup()"
+            data-count-keyup
           ></textarea>
         </div>
         <button class="rounded-md bg-blue-500 px-6 py-2 font-medium text-white transition duration-200 hover:bg-blue-600">

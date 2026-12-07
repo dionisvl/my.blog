@@ -7,6 +7,18 @@ interface Props extends CustomCodeProps {
 }
 
 const { id, html, css, js } = Astro.props;
+const script = js ? inlineScriptSafe(js) : "";
+
+// The page CSP allows only hashed inline code, so register the owner's code explicitly.
+async function sha256(text: string): Promise<`sha256-${string}`> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(text)
+  );
+  return `sha256-${Buffer.from(digest).toString("base64")}`;
+}
+if (css) Astro.csp?.insertStyleHash(await sha256(css));
+if (script) Astro.csp?.insertScriptHash(await sha256(script));
 ---
 
 <!--
@@ -18,4 +30,4 @@ const { id, html, css, js } = Astro.props;
   {html && <Fragment set:html={html} />}
 </div>
 {css && <style is:inline set:html={css} />}
-{js && <script is:inline set:html={inlineScriptSafe(js)} />}
+{script && <script is:inline set:html={script} />}
