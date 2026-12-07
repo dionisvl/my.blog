@@ -17,6 +17,28 @@ export default defineConfig({
   integrations: [],
   // Without this Astro ignores the Host header and every URL reads as "localhost".
   security: {
+    // CSP via <meta>: Astro hashes its own scripts/styles; inline event handlers are not used.
+    // On-demand pages get it as a response header, so frame-ancestors works too.
+    csp: {
+      directives: [
+        "default-src 'self'",
+        "img-src 'self' data: https:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "frame-src 'self'",
+        "object-src 'none'",
+        "base-uri 'self'",
+        "form-action 'self'",
+        "frame-ancestors 'self'",
+      ],
+      styleDirective: {
+        // Shiki and a few templates use style="" attributes.
+        resources: [
+          { resource: "'self'", kind: "element" },
+          { resource: "'unsafe-inline'", kind: "attribute" },
+        ],
+      },
+    },
     allowedDomains: [
       { hostname: allowedHost },
       { hostname: `www.${allowedHost}` },

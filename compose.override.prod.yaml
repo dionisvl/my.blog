@@ -53,6 +53,11 @@ services:
       - "traefik.http.middlewares.blog-headers.headers.referrerPolicy=strict-origin-when-cross-origin"
       - "traefik.http.middlewares.blog-headers.headers.customFrameOptionsValue=SAMEORIGIN"
       - "traefik.http.middlewares.blog-headers.headers.contentSecurityPolicy=frame-ancestors 'self'; base-uri 'self'; object-src 'none'"
+      # Astro pages send their own full CSP (hashes per page); a Traefik CSP would replace it.
+      - "traefik.http.middlewares.astro-headers.headers.stsSeconds=31536000"
+      - "traefik.http.middlewares.astro-headers.headers.contentTypeNosniff=true"
+      - "traefik.http.middlewares.astro-headers.headers.referrerPolicy=strict-origin-when-cross-origin"
+      - "traefik.http.middlewares.astro-headers.headers.customFrameOptionsValue=SAMEORIGIN"
       # Public POST /api/*: per real client IP (Cloudflare edges excluded from X-Forwarded-For).
       - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.average=20"
       - "traefik.http.middlewares.blog-api-ratelimit.ratelimit.period=1m"
@@ -241,7 +246,7 @@ services:
       - "traefik.http.routers.astro.entrypoints=websecure"
       - "traefik.http.routers.astro.tls.certresolver=myresolver"
       - "traefik.http.routers.astro.priority=10"
-      - "traefik.http.routers.astro.middlewares=blog-headers@docker"
+      - "traefik.http.routers.astro.middlewares=astro-headers@docker"
       - "traefik.http.routers.astro.service=astro"
       - "traefik.http.routers.astro-api-post.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && PathPrefix(`/api/`) && Method(`POST`)"
       - "traefik.http.routers.astro-api-post.entrypoints=websecure"

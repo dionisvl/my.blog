@@ -169,12 +169,7 @@ const currentYear = new Date().getFullYear();
     <link rel="stylesheet" href="/css/lazy-load.css" />
 
     <!-- Font Awesome -->
-    <link
-      rel="stylesheet"
-      href="/vendor/fontawesome/css/all.min.css"
-      media="print"
-      onload="this.media='all'"
-    />
+    <link rel="stylesheet" href="/vendor/fontawesome/css/all.min.css" />
 
     <!-- Favicon -->
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -225,7 +220,7 @@ const currentYear = new Date().getFullYear();
               id="language-select"
               name="locale"
               class="rounded border border-gray-600 bg-gray-700 px-2 py-1 text-sm text-gray-100 focus:ring-2 focus:ring-blue-500 focus:outline-none"
-              onchange="this.form.submit()"
+              data-autosubmit
             >
               {switcherLocales.map(code => (
                 <option value={code} selected={code === switcherCurrent}>
@@ -253,7 +248,7 @@ const currentYear = new Date().getFullYear();
           aria-expanded="false"
           class="rounded border border-gray-600 px-2 py-1 text-gray-300 hover:bg-gray-700 md:hidden"
           type="button"
-          onclick="toggleMenu()"
+          data-menu-toggle
         >
           <svg
             xmlns="http://www.w3.org/2000/svg"
@@ -332,19 +327,6 @@ const currentYear = new Date().getFullYear();
           </form>
         </div>
       </div>
-
-      <script is:inline>
-        function toggleMenu() {
-          const hidden = document
-            .getElementById("navbarMenu")
-            .classList.toggle("hidden");
-          document
-            .querySelector('[aria-controls="navbarMenu"]')
-            ?.setAttribute("aria-expanded", String(!hidden));
-        }
-
-        globalThis.toggleMenu = toggleMenu;
-      </script>
     </nav>
 
     <!-- Main Content -->
