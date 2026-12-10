@@ -11,15 +11,13 @@ Stories 2-4). Nothing here contains secrets or real financial facts: fixtures us
 | `schema.json` | JSON Schema (2020-12) of the *publishable* document. Source of truth for shape. |
 | `fixtures/valid/*.json` | Golden documents (`cards-ru`, `cards-en`, `minimal-en`). Must validate in publication mode and be a fixed point of the sanitizer. |
 | `fixtures/invalid/*.json` | `{description, mode, expect_codes, document}`. The validator must report *at least* the listed codes in the given mode. |
-| `MANIFEST.sha256` | `sha256sum`-style hashes of `schema.json` and every fixture, sorted by path. |
-| `frontend-astro/src/contracts/article-blocks/v1/` | Byte-identical vendored copy (+ hand-written `types.ts`). |
+| `frontend-astro/src/contracts/article-blocks/v1/types.ts` | Hand-written TypeScript view used by the Astro renderer. |
 
-Tests that fail on drift: `ArticleContractTest` (PHP: constants vs schema, manifest, vendored copy) and
-`internal/model/contract_test.go` (Go: manifest, vendored copy, fixture shape, schema constants).
+Tests that fail on drift: `ArticleContractTest` (PHP: constants vs schema, fixtures) and
+`internal/model/contract_test.go` (Go: fixture shape, schema constants).
 The full Go API response examples live in `api-go/internal/handler/testdata/{resolve-bilingual,locale-en}.json`;
 `TestArticleAPI_GoldenResponses` compares them with actual HTTP handler output.
-Changing a contract file means: edit the source copy, copy it to the frontend, regenerate the manifest
-(`sha256sum schema.json fixtures/*/*.json`, paths relative to this directory, `LC_ALL=C` order), update
+Changing the contract means: edit `schema.json` and the fixtures here, update the PHP/Go constants and
 `types.ts`. A breaking change gets a new `v2` directory and a new `schema_version`; `v1` stays readable. Additive
 changes stay in `v1`: the `customCode` block was added in place by owner decision.
 
@@ -110,26 +108,24 @@ the sticky bar. Not yet verified (Story 5): financial facts, affiliate legality,
 ### Validation
 
 `ArticleDocumentValidator` has two modes. **draft** (every save): safety only -- unknown blocks/fields,
-types, bounds, URL policy, affiliate rules, sanitized HTML, duplicate ids; missing required props allowed.
+types, bounds, URL policy, sanitized HTML, duplicate ids; missing required props allowed.
 **publication**: additionally required props, min counts, `no_blocks`, cross references (`bad_reference`:
-cardSelector -> comparisonTable -> columns), `cell_count_mismatch`, `empty_value`, Sponsored-link disclosure requirements remain unchanged; `verified_at` is optional even when sponsored links are present, and any supplied value must be a real calendar date. Metadata: title and summary non-empty.
+cardSelector -> comparisonTable -> columns), `cell_count_mismatch`, `empty_value`; `verified_at` is optional, and any supplied value must be a real calendar date. Metadata: title and summary non-empty.
 
 Codes: `invalid_type unknown_field missing_field empty_value too_long too_many_items too_few_items
 invalid_enum invalid_pattern invalid_date invalid_encoding control_characters bad_template
 unsupported_schema_version unsupported_locale locale_mismatch unknown_block_type duplicate_id
-invalid_url url_scheme_not_allowed affiliate_host_not_allowed affiliate_not_sponsored html_not_sanitized
+invalid_url url_scheme_not_allowed html_not_sanitized
 bad_reference cell_count_mismatch no_blocks document_too_large`.
 
-Affiliate policy: hosts in `app.article.affiliate_hosts` (host names only) require links to be marked `sponsored: true` (`rel` contains `sponsored`), except clean citation URLs inside the `sources` block whose path matches `/help-center/article/<slug>` and has no query or fragment. Those help-center citations may remain unsponsored. Every other link to an affiliate host must be sponsored; a sponsored link may only target an allow-listed affiliate host.
+`sponsored: true` on link props (or `rel` containing `sponsored` in richText) is the author's flag, rendered as
+`rel="sponsored nofollow"`; there is no host restriction.
 
-URL policy (applies to every URL field, including affiliate checks):
+URL policy (applies to every URL field):
 
 * Absolute URL schemes are matched case-sensitively: only lowercase `http://` and `https://` are accepted.
   A mixed- or upper-case scheme (for example `HTTPS://`) is not an accepted absolute URL and is rejected.
-* Hosts that are percent-encoded or contain non-ASCII characters are rejected. An encoded or Unicode spelling
-  of an affiliate host therefore cannot pass as a different host and bypass the affiliate rules.
-* Affiliate host matching normalizes one trailing dot: `shop.example.` matches the `shop.example` entry in
-  `app.article.affiliate_hosts`, so it must be linked as sponsored.
+* Hosts that are percent-encoded or contain non-ASCII characters are rejected.
 
 ## Go read API (all under `/api`, `X-API-Key` like the others)
 

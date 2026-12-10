@@ -1,14 +1,9 @@
 package model_test
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
-	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -17,77 +12,12 @@ import (
 	"api-go/internal/model"
 )
 
-// The article block contract lives in api-symfony/contracts/article-blocks/v1 (source of truth) and is
-// vendored into frontend-astro. Go only transports the document, so these tests guard against drift:
-// the manifest hashes, the vendored copy, and the shape of every golden fixture.
-const (
-	sourceDir   = "../../../api-symfony/contracts/article-blocks/v1"
-	vendoredDir = "../../../frontend-astro/src/contracts/article-blocks/v1"
-)
-
-var manifestLine = regexp.MustCompile(`^([0-9a-f]{64})  (\S+)$`)
+// The article block contract lives in api-symfony/contracts/article-blocks/v1. Go only transports the
+// document, so these tests check the Go constants against the schema and the shape of every golden fixture.
+const sourceDir = "../../../api-symfony/contracts/article-blocks/v1"
 
 var expectedBlockTypes = []string{
 	"richText", "comparisonTable", "productCard", "faq", "cta", "cardSelector", "sources", "sponsoredDisclosure", "customCode",
-}
-
-func readManifest(t *testing.T, dir string) (map[string]string, []string) {
-	t.Helper()
-
-	raw, err := os.ReadFile(filepath.Join(dir, "MANIFEST.sha256"))
-	require.NoError(t, err)
-
-	entries := map[string]string{}
-	var order []string
-	for line := range strings.SplitSeq(strings.TrimSpace(string(raw)), "\n") {
-		match := manifestLine.FindStringSubmatch(line)
-		require.NotNil(t, match, "malformed manifest line %q", line)
-		entries[match[2]] = match[1]
-		order = append(order, match[2])
-	}
-	return entries, order
-}
-
-func sha256File(t *testing.T, path string) string {
-	t.Helper()
-
-	raw, err := os.ReadFile(path)
-	require.NoError(t, err)
-	sum := sha256.Sum256(raw)
-	return hex.EncodeToString(sum[:])
-}
-
-func TestContract_ManifestMatchesFiles(t *testing.T) {
-	entries, order := readManifest(t, sourceDir)
-
-	var onDisk []string
-	onDisk = append(onDisk, "schema.json")
-	for _, kind := range []string{"valid", "invalid"} {
-		files, err := filepath.Glob(filepath.Join(sourceDir, "fixtures", kind, "*.json"))
-		require.NoError(t, err)
-		for _, f := range files {
-			onDisk = append(onDisk, "fixtures/"+kind+"/"+filepath.Base(f))
-		}
-	}
-	slices.Sort(onDisk)
-
-	assert.Equal(t, onDisk, order, "MANIFEST.sha256 must list exactly the contract files, sorted")
-	for relative, want := range entries {
-		assert.Equal(t, want, sha256File(t, filepath.Join(sourceDir, relative)), relative)
-	}
-}
-
-func TestContract_VendoredFrontendCopyIsIdentical(t *testing.T) {
-	if _, err := os.Stat(vendoredDir); os.IsNotExist(err) {
-		t.Skip("frontend-astro is not part of this checkout")
-	}
-
-	entries, _ := readManifest(t, sourceDir)
-
-	assert.Equal(t, sha256File(t, filepath.Join(sourceDir, "MANIFEST.sha256")), sha256File(t, filepath.Join(vendoredDir, "MANIFEST.sha256")))
-	for relative, want := range entries {
-		assert.Equal(t, want, sha256File(t, filepath.Join(vendoredDir, relative)), "vendored "+relative)
-	}
 }
 
 func TestContract_SchemaMatchesGoConstants(t *testing.T) {

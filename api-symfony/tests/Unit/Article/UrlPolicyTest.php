@@ -82,51 +82,13 @@ final class UrlPolicyTest extends TestCase
         self::assertSame(UrlPolicy::CODE_INVALID, ContractFixtures::urlPolicy()->check('https://docs.example.test/'.str_repeat('a', 2100)));
     }
 
-    public function testAffiliateHostMatchesExactHostAndSubdomainsOnly(): void
+    public function testPercentEncodedHostIsRejected(): void
     {
-        $policy = ContractFixtures::urlPolicy();
-
-        self::assertTrue($policy->isAffiliateHost($policy->host('https://partner.example.test/x')));
-        self::assertTrue($policy->isAffiliateHost($policy->host('https://www.PARTNER.example.test/x')));
-        self::assertFalse($policy->isAffiliateHost($policy->host('https://notpartner.example.test/x')));
-        self::assertFalse($policy->isAffiliateHost($policy->host('https://partner.example.test.evil.test/x')));
-        self::assertFalse($policy->isAffiliateHost($policy->host('/relative')));
-        self::assertFalse($policy->isAffiliateHost(null));
+        self::assertSame(UrlPolicy::CODE_INVALID, (new UrlPolicy())->check('https://by%62it.com/x'));
     }
 
-    public function testAffiliateHostMatchesFullyQualifiedTrailingDot(): void
+    public function testFullwidthDotHostIsRejected(): void
     {
-        $policy = ContractFixtures::urlPolicy();
-
-        self::assertTrue($policy->isAffiliateHost($policy->host('https://partner.example.test./x')));
-        self::assertTrue($policy->isAffiliateHost($policy->host('https://www.PARTNER.example.test./x')));
-        self::assertFalse($policy->isAffiliateHost($policy->host('https://partner.example.test.evil.test./x')));
-    }
-
-    public function testHostIsNullForRelativeAndInvalidUrls(): void
-    {
-        $policy = ContractFixtures::urlPolicy();
-
-        self::assertNull($policy->host('/relative'));
-        self::assertNull($policy->host('javascript:alert(1)'));
-        self::assertNull($policy->host('HTTPS://Docs.Example.test/x'));
-        self::assertSame('docs.example.test', $policy->host('https://Docs.Example.test/x'));
-        self::assertSame('bybit.com', $policy->host('https://Bybit.com./x'));
-    }
-
-    public function testPercentEncodedAffiliateHostCannotBypassSponsoredPolicy(): void
-    {
-        $policy = new UrlPolicy(['bybit.com']);
-
-        self::assertSame(UrlPolicy::CODE_INVALID, $policy->check('https://by%62it.com/x'));
-        self::assertNull($policy->host('https://by%62it.com/x'));
-    }
-
-    public function testFullwidthDotAffiliateHostCannotBypassSponsoredPolicy(): void
-    {
-        $policy = new UrlPolicy(['bybit.com']);
-
-        self::assertSame(UrlPolicy::CODE_INVALID, $policy->check("https://bybit\u{FF0E}com/x"));
-        self::assertNull($policy->host("https://bybit\u{FF0E}com/x"));
+        self::assertSame(UrlPolicy::CODE_INVALID, (new UrlPolicy())->check("https://bybit\u{FF0E}com/x"));
     }
 }

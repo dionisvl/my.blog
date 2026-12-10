@@ -11,12 +11,10 @@ use App\Article\Validation\UrlPolicy;
 
 /**
  * Access to the golden fixtures of contracts/article-blocks/v1 and to hand-wired validation services
- * (no container needed). The test affiliate host matches the `when@test` parameter in services.yaml.
+ * (no container needed).
  */
 final class ContractFixtures
 {
-    public const string AFFILIATE_HOST = 'partner.example.test';
-
     public static function contractDir(): string
     {
         return \dirname(__DIR__, 2).'/contracts/article-blocks/v1';
@@ -59,7 +57,7 @@ final class ContractFixtures
 
     public static function urlPolicy(): UrlPolicy
     {
-        return new UrlPolicy([self::AFFILIATE_HOST]);
+        return new UrlPolicy();
     }
 
     public static function sanitizer(): RichTextSanitizer

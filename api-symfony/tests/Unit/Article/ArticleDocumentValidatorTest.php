@@ -140,63 +140,7 @@ final class ArticleDocumentValidatorTest extends TestCase
         self::assertContains('invalid_date', $codes);
     }
 
-    public function testOfficialHelpCenterSourceOnAffiliateHostDoesNotNeedSponsored(): void
-    {
-        $document = [
-            'schema_version' => 1,
-            'locale' => 'en',
-            'blocks' => [
-                ['id' => 'sources', 'type' => 'sources', 'props' => [
-                    'heading' => 'Sources',
-                    'items' => [['id' => 'issuer', 'label' => 'Issuer help', 'url' => 'https://partner.example.test/help-center/article/fees']],
-                ]],
-            ],
-        ];
-
-        self::assertSame([], self::describe(ContractFixtures::validator()->validate($document, true, 'en')));
-    }
-
-    public function testReferralSourceOnAffiliateHostStillNeedsSponsored(): void
-    {
-        $document = [
-            'schema_version' => 1,
-            'locale' => 'en',
-            'blocks' => [
-                ['id' => 'sources', 'type' => 'sources', 'props' => [
-                    'heading' => 'Sources',
-                    'items' => [['id' => 'issuer', 'label' => 'Referral link', 'url' => 'https://partner.example.test/help-center/article/fees?ref=fixture']],
-                ]],
-            ],
-        ];
-        $codes = array_map(
-            static fn (ValidationIssue $issue): string => $issue->code,
-            ContractFixtures::validator()->validate($document, true, 'en'),
-        );
-
-        self::assertContains('affiliate_not_sponsored', $codes);
-    }
-
-    public function testNonHelpSourceOnAffiliateHostStillNeedsSponsored(): void
-    {
-        $document = [
-            'schema_version' => 1,
-            'locale' => 'en',
-            'blocks' => [
-                ['id' => 'sources', 'type' => 'sources', 'props' => [
-                    'heading' => 'Sources',
-                    'items' => [['id' => 'issuer', 'label' => 'Application page', 'url' => 'https://partner.example.test/signup']],
-                ]],
-            ],
-        ];
-        $codes = array_map(
-            static fn (ValidationIssue $issue): string => $issue->code,
-            ContractFixtures::validator()->validate($document, true, 'en'),
-        );
-
-        self::assertContains('affiliate_not_sponsored', $codes);
-    }
-
-    public function testSourceOnAnAffiliateHostCanBeExplicitlySponsored(): void
+    public function testSourceCanBeExplicitlySponsored(): void
     {
         $document = [
             'schema_version' => 1,
