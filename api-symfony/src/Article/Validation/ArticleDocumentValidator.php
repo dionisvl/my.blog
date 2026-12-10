@@ -11,8 +11,8 @@ use App\Article\ArticleContract;
  *
  * Two modes:
  *  - draft (forPublication = false): everything that makes stored content unsafe or unrenderable
- *    is rejected (unknown blocks/fields, wrong types, bad URLs, unsanitized HTML, sizes, duplicate ids,
- *    affiliate-link rules), but required properties may still be missing.
+ *    is rejected (unknown blocks/fields, wrong types, bad URLs, unsanitized HTML, sizes, duplicate ids),
+ *    but required properties may still be missing.
  *  - publication (forPublication = true): additionally requires completeness (required props,
  *    min counts, cross-references and cell counts). verified_at is optional; when supplied it
  *    must be a valid calendar date.
@@ -186,9 +186,6 @@ final readonly class ArticleDocumentValidator
         if (null === $type || !self::isObject($props)) {
             return;
         }
-
-        $run->currentBlock = $index;
-        $run->currentBlockType = $type;
 
         if (null !== $id) {
             $run->blockTypes[$id] = $type;
@@ -503,17 +500,14 @@ final readonly class ArticleDocumentValidator
         }
 
         // Sanitized output has one fixed shape: <a href="..." rel="..."[ target="_blank"]>.
-        $count = preg_match_all('/<a href="([^"]*)" rel="([^"]*)"/', $value, $matches, \PREG_SET_ORDER);
+        $count = preg_match_all('/<a href="([^"]*)"/', $value, $matches, \PREG_SET_ORDER);
 
         if (false === $count || 0 === $count) {
             return;
         }
 
         foreach ($matches as $match) {
-            $url = html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5, 'UTF-8');
-            $sponsored = \in_array('sponsored', explode(' ', $match[2]), true);
-
-            $this->checkLink($url, $sponsored, $path, $run);
+            $this->checkLink(html_entity_decode($match[1], \ENT_QUOTES | \ENT_HTML5, 'UTF-8'), $path, $run);
         }
     }
 
@@ -591,12 +585,12 @@ final readonly class ArticleDocumentValidator
             $url = $value[$linkField] ?? null;
 
             if (\is_string($url) && '' !== $url) {
-                $this->checkLink($url, true === ($value['sponsored'] ?? false), $path.'/'.$linkField, $run);
+                $this->checkLink($url, $path.'/'.$linkField, $run);
             }
         }
     }
 
-    private function checkLink(string $url, bool $sponsored, string $path, ValidationRun $run): void
+    private function checkLink(string $url, string $path, ValidationRun $run): void
     {
         $code = $this->urlPolicy->check($url);
 
@@ -604,38 +598,7 @@ final readonly class ArticleDocumentValidator
             $run->add($path, $code, UrlPolicy::CODE_SCHEME_NOT_ALLOWED === $code
                 ? 'Only http(s) and site-relative URLs are allowed.'
                 : 'Not a valid http(s) or site-relative URL.');
-
-            return;
         }
-
-        $affiliate = $this->urlPolicy->isAffiliateHost($this->urlPolicy->host($url));
-
-        if ($sponsored) {
-            $run->noteSponsoredLink();
-
-            if (!$affiliate) {
-                $run->add($path, 'affiliate_host_not_allowed', 'A sponsored link must point at an allow-listed affiliate host.');
-            }
-        } elseif ($affiliate && !$this->isUnmarkedHelpCenterCitation($url, $run)) {
-            $run->add($path, 'affiliate_not_sponsored', 'Links to affiliate hosts must be marked as sponsored unless they are clean help-center citations.');
-        }
-    }
-
-    private function isUnmarkedHelpCenterCitation(string $url, ValidationRun $run): bool
-    {
-        if (ArticleContract::BLOCK_SOURCES !== $run->currentBlockType) {
-            return false;
-        }
-
-        $parts = parse_url($url);
-
-        if (!\is_array($parts) || isset($parts['query']) || isset($parts['fragment'])) {
-            return false;
-        }
-
-        $path = $parts['path'] ?? '';
-
-        return \is_string($path) && 1 === preg_match('~(?:^|/)help-center/article/[A-Za-z0-9][A-Za-z0-9-]*/?$~i', $path);
     }
 
     /**

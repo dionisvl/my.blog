@@ -25,12 +25,6 @@ final class ValidationRun
     /** @var list<array{0: int, 1: array<string, mixed>}> cardSelector blocks, checked once all blocks are known */
     public array $selectors = [];
 
-    public ?int $firstSponsoredBlock = null;
-
-    public int $currentBlock = 0;
-
-    public ?string $currentBlockType = null;
-
     public function __construct(public readonly bool $strict)
     {
     }
@@ -40,11 +34,6 @@ final class ValidationRun
         if (\count($this->issues) < self::MAX_ISSUES) {
             $this->issues[] = new ValidationIssue($path, $code, $message);
         }
-    }
-
-    public function noteSponsoredLink(): void
-    {
-        $this->firstSponsoredBlock ??= $this->currentBlock;
     }
 
     /**

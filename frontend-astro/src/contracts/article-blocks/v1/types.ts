@@ -1,9 +1,8 @@
 /**
  * TypeScript view of the modular article contract, schema_version 1.
  *
- * `schema.json` (vendored byte-for-byte from api-symfony/contracts/article-blocks/v1, see
- * MANIFEST.sha256) is the source of truth; this file is maintained by hand next to it.
- * Story 2 adds a runner that validates the fixtures against both.
+ * api-symfony/contracts/article-blocks/v1/schema.json is the source of truth; this file is maintained
+ * by hand to match it.
  *
  * Security notes for renderers:
  *  - every string is plain text and must be escaped, except `html` / `answerHtml`, which are

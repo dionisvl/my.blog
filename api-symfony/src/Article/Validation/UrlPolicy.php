@@ -4,11 +4,8 @@ declare(strict_types=1);
 
 namespace App\Article\Validation;
 
-use Symfony\Component\DependencyInjection\Attribute\Autowire;
-
 /**
- * Which URLs article content may carry: absolute http(s) URLs and site-relative paths only,
- * plus the allow-list of affiliate hosts used by sponsored-link validation.
+ * Which URLs article content may carry: absolute http(s) URLs and site-relative paths only.
  */
 final readonly class UrlPolicy
 {
@@ -27,25 +24,9 @@ final readonly class UrlPolicy
     /**
      * Scheme is case-sensitive, as in schema.json. Inside the authority (host and port only, not path/query)
      * percent signs and non-ASCII bytes are rejected: encoded or fullwidth hosts (e.g. `by%62it.com`,
-     * fullwidth dots) would otherwise slip past the affiliate host match, because browsers and DNS normalise them.
+     * fullwidth dots) are normalised by browsers and DNS into a different host than the one written.
      */
     private const string ABSOLUTE_PATTERN = '~^https?://(?:\[[^\]\s/?#@%\x80-\xFF]+\]|[^\s/?#@:\[\]%\x80-\xFF]+)(?::[0-9]{1,5})?(?:[/?#]\S*)?$~';
-
-    /** @var list<string> */
-    private array $affiliateHosts;
-
-    /**
-     * @param list<string> $affiliateHosts
-     */
-    public function __construct(
-        #[Autowire(param: 'app.article.affiliate_hosts')]
-        array $affiliateHosts = [],
-    ) {
-        $this->affiliateHosts = array_values(array_map(
-            static fn (string $host): string => strtolower(ltrim(trim($host), '.')),
-            $affiliateHosts,
-        ));
-    }
 
     /**
      * @return string|null null when the URL is acceptable, otherwise a stable error code
@@ -73,40 +54,5 @@ final readonly class UrlPolicy
         }
 
         return self::CODE_INVALID;
-    }
-
-    /**
-     * Lower-cased host of an absolute URL, or null for relative/invalid URLs.
-     */
-    public function host(string $url): ?string
-    {
-        if (null !== $this->check($url) || '/' === $url[0]) {
-            return null;
-        }
-
-        $host = parse_url($url, \PHP_URL_HOST);
-        // A trailing dot is the same FQDN, so `bybit.com.` must match the `bybit.com` affiliate host.
-        $host = \is_string($host) ? rtrim(strtolower($host), '.') : '';
-
-        return '' !== $host ? $host : null;
-    }
-
-    public function isAffiliateHost(?string $host): bool
-    {
-        if (null === $host) {
-            return false;
-        }
-
-        foreach ($this->affiliateHosts as $affiliate) {
-            if ('' === $affiliate) {
-                continue;
-            }
-
-            if ($host === $affiliate || str_ends_with($host, '.'.$affiliate)) {
-                return true;
-            }
-        }
-
-        return false;
     }
 }
