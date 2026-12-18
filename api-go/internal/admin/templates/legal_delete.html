@@ -1,0 +1,14 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+<p>Document “{{.Name}}» ({{.Slug}}, {{.Locale}}) will be deleted. Its public translation will be removed. This cannot be undone.</p>
+{{if .Required}}<p class="hint">This document is required and cannot be deleted.</p>
+{{else}}<form method="post" action="/admin/documents/{{.Slug}}/{{.Locale}}/delete">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="outline" data-variant="danger">Delete permanently</button>
+</form>
+{{end}}
+<p><a href="/admin/documents/{{.Slug}}/{{.Locale}}">Cancel</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

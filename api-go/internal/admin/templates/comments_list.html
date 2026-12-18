@@ -1,0 +1,26 @@
+{{define "head"}}<link rel="stylesheet" href="/admin/assets/vendor/dataTables.dataTables.min.css">
+{{end}}
+{{define "content"}}<main>
+<h1>Comments</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+<div class="table-wrap">
+<table id="comments" class="display" data-datatable>
+<thead><tr><th>ID</th><th>Article</th><th>Author</th><th>Text</th><th>Status</th><th>Date (UTC)</th><th data-orderable="false">Details</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td data-label="ID">{{.ID}}</td>
+<td data-label="Article">{{.PostTitle}} <small>#{{.PostID}}</small></td>
+<td data-label="Author">{{.AuthorName}}{{if .UserID}} · <a href="/admin/users/{{.UserID}}">account {{.UserID}}</a>{{end}}</td>
+<td data-label="Text">{{.Excerpt}}</td>
+<td data-label="Status" data-order="{{if .Published}}1{{else}}0{{end}}">{{if .Published}}Published{{else}}Hidden{{end}}</td>
+<td data-label="Date" data-order="{{.Unix}}">{{.Date}}</td>
+<td data-label="Details"><a href="/admin/comments/{{.ID}}">open</a></td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+</main>{{end}}
+{{define "foot"}}<script src="/admin/assets/vendor/jquery.min.js"></script>
+<script src="/admin/assets/vendor/datatables.net.min.js"></script>
+<script src="/admin/assets/vendor/dataTables.dataTables.min.js"></script>
+<script src="/admin/assets/app.js"></script>{{end}}

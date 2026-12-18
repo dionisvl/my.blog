@@ -1,0 +1,13 @@
+{{define "head"}}{{end}}
+{{define "content"}}
+<main>
+<h1>Delete article “{{.Title}}»?</h1>
+<p>All translations and related records will be deleted: translations — {{.Translations}}, tags — {{.Tags}}, likes — {{.Likes}}, comments — {{.Comments}}.</p>
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/delete">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="outline" data-variant="danger">Delete article</button>
+<a href="/admin/articles/{{.ID}}/{{.Locale}}">Cancel</a>
+</form>
+</main>
+{{end}}
+{{define "foot"}}{{end}}

@@ -1,0 +1,40 @@
+{{define "layout"}}<!doctype html>
+<html lang="en" class="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{.Title}}</title>
+<link rel="stylesheet" href="/admin/assets/vendor/oat.min.css">
+{{template "head" .}}
+<link rel="stylesheet" href="/admin/assets/app.css">
+<script src="/admin/assets/vendor/oat.min.js" defer></script>
+<script src="/admin/assets/navigation.js" defer></script>
+</head>
+<body {{block "bodyattrs" .}}data-sidebar-layout{{end}}>
+{{block "shell" .}}
+<header data-topnav>
+<button type="button" class="outline" data-sidebar-toggle aria-label="Open menu" aria-controls="admin-navigation" aria-expanded="false">☰</button>
+<strong>Admin</strong>
+</header>
+<aside data-sidebar id="admin-navigation">
+<nav aria-label="Main navigation"><ul>
+<li><a href="/admin/">Articles</a></li>
+<li><a href="/admin/categories">Categories</a></li>
+<li><a href="/admin/tags">Tags</a></li>
+<li><a href="/admin/comments">Comments</a></li>
+<li><a href="/admin/portfolios">Portfolio</a></li>
+<li><a href="/admin/documents">Documents</a></li>
+<li><a href="/admin/frontparts">Fragments</a></li>
+<li><a href="/admin/users">Users</a></li>
+</ul></nav>
+<footer><form method="post" action="/admin/logout">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="outline">Sign out</button>
+</form></footer>
+</aside>
+{{end}}
+{{template "content" .}}
+{{template "foot" .}}
+</body>
+</html>
+{{end}}

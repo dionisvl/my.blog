@@ -1,0 +1,28 @@
+{{define "head"}}<link rel="stylesheet" href="/admin/assets/vendor/dataTables.dataTables.min.css">
+{{end}}
+{{define "content"}}<main>
+<h1>Fragments</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+<p>Fragments appear on the site only when enabled. Legacy entries without a component are not displayed.</p>
+<p><a href="/admin/frontparts/new">New fragment</a></p>
+<div class="table-wrap">
+<table id="frontparts" class="display" data-datatable>
+<thead><tr><th>ID</th><th>Name</th><th>Component</th><th>State</th><th>Order</th><th>Updated (UTC)</th><th data-orderable="false">Details</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td data-label="ID">{{.ID}}</td>
+<td data-label="Name">{{.Title}}</td>
+<td data-label="Component">{{if .ComponentKey}}{{.ComponentKey}}{{else}}—{{end}}</td>
+<td data-label="State">{{.State}}</td>
+<td data-label="Order">{{.Position}}</td>
+<td data-label="Updated" data-order="{{.UpdatedAt.Unix}}">{{.UpdatedAt.UTC.Format "2006-01-02 15:04"}}</td>
+<td data-label="Details"><a href="/admin/frontparts/{{.ID}}">open</a></td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+</main>{{end}}
+{{define "foot"}}<script src="/admin/assets/vendor/jquery.min.js"></script>
+<script src="/admin/assets/vendor/datatables.net.min.js"></script>
+<script src="/admin/assets/vendor/dataTables.dataTables.min.js"></script>
+<script src="/admin/assets/app.js"></script>{{end}}

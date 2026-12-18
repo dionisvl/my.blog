@@ -1,0 +1,29 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+<form method="post" action="{{if .ID}}/admin/users/{{.ID}}{{else}}/admin/users{{end}}">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="u-name">Name</label>
+<input id="u-name" name="name" value="{{.Name}}" required maxlength="255">
+</div>
+<div class="form-group">
+<label for="u-email">E-mail</label>
+<input id="u-email" name="email" type="email" value="{{.Email}}" required maxlength="255" autocomplete="off">
+</div>
+<div class="form-group">
+<label for="u-pass">{{if .ID}}New password (leave empty to keep the current password){{else}}Password (at least 12 characters){{end}}</label>
+<input id="u-pass" name="password" type="password" autocomplete="new-password" maxlength="72">
+</div>
+<label class="checkbox"><input type="checkbox" name="is_admin" value="1"{{if .IsAdmin}} checked{{end}}> Administrator</label>
+<label class="checkbox"><input type="checkbox" name="status" value="1"{{if .Status}} checked{{end}}> Status</label>
+<button type="submit">{{if .ID}}Save{{else}}Create user{{end}}</button>
+</form>
+{{if .ID}}
+<p>Articles: {{.Posts}}.{{if .Self}} This is your account.{{end}}</p>
+<p><a href="/admin/users/{{.ID}}/delete">Delete user</a></p>
+{{end}}
+</main>{{end}}
+{{define "foot"}}{{end}}

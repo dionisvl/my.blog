@@ -8,6 +8,7 @@ import type {
   Post,
   LegalDocument,
 } from "./types";
+import { parseFrontParts, type FrontPartNotice } from "./frontparts";
 
 export class ApiClientError extends Error {
   constructor(
@@ -129,6 +130,22 @@ export function search(q: string, lang?: string): Promise<SearchResponse> {
   return apiFetch<SearchResponse>(
     `/api/search?q=${encodeURIComponent(q)}${langQuery(lang)}`
   );
+}
+
+/**
+ * Enabled page components. Decorative: a slow, failed or malformed answer renders the page without components, and the
+ * API never caches the answer, so a disabled component is gone on the next request.
+ */
+export async function getFrontParts(): Promise<FrontPartNotice[]> {
+  try {
+    return parseFrontParts(
+      await apiFetch<unknown>("/api/front-parts", {
+        signal: AbortSignal.timeout(400),
+      })
+    );
+  } catch {
+    return [];
+  }
 }
 
 export function getLegalDocument(

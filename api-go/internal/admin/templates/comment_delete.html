@@ -1,0 +1,14 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>Delete comment {{.Item.ID}}?</h1>
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+<p>Author: {{.Item.AuthorName}}. Article: {{.Item.PostTitle}}.</p>
+<div class="ed-readonly">{{.Item.Text}}</div>
+<form method="post" action="/admin/comments/{{.Item.ID}}/delete">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<p>This cannot be undone. The article and author account will not be changed.</p>
+<button type="submit" class="outline" data-variant="danger">Delete permanently</button>
+</form>
+<p><a href="/admin/comments/{{.Item.ID}}">Cancel</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

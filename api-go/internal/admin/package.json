@@ -1,0 +1,22 @@
+{
+  "name": "api-go-admin-vendor",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local Oat UI, DataTables, jQuery and Tiptap assets for the Go admin.",
+  "scripts": {
+    "build": "node build-vendor.mjs && esbuild editor-src/tiptap.js --bundle --minify --format=iife --target=es2019 --outfile=assets/vendor/tiptap.js"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3",
+    "@tiptap/pm": "^3",
+    "@tiptap/starter-kit": "^3",
+    "datatables.net": "^2",
+    "datatables.net-dt": "^2",
+    "jquery": "^3",
+    "@knadh/oat": "1.1.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25"
+  }
+}

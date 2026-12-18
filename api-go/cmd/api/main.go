@@ -14,6 +14,7 @@ import (
 	"api-go/internal/model"
 	"api-go/internal/repository"
 	"api-go/internal/server"
+	"api-go/migrations"
 )
 
 func main() {
@@ -41,6 +42,13 @@ func main() {
 	}
 	logger.Info("database connected")
 
+	applied, err := migrations.Up(ctx, db.DB)
+	if err != nil {
+		logger.Error("migrations failed", slog.String("error", err.Error()))
+		os.Exit(1)
+	}
+	logger.Info("migrations applied", slog.Int("count", applied))
+
 	postRepo := repository.NewPostRepository(db)
 	categoryRepo := repository.NewCategoryRepository(db)
 	tagRepo := repository.NewTagRepository(db)
@@ -49,6 +57,8 @@ func main() {
 	postLikeRepo := repository.NewPostLikeRepository(db)
 	articleRepo := repository.NewArticleRepository(db)
 	legalDocumentRepo := repository.NewLegalDocumentRepository(db)
+	frontPartRepo := repository.NewFrontPartRepository(db)
+	sitemapRepo := repository.NewSitemapRepository(db)
 
 	// Like hashes may live only 24 hours: erase older ones at start and every 10 minutes.
 	go func() {
@@ -60,7 +70,7 @@ func main() {
 		}
 	}()
 
-	router := server.NewRouter(logger, cfg, postRepo, categoryRepo, tagRepo, aphorismRepo, commentRepo, postLikeRepo, articleRepo, legalDocumentRepo)
+	router := server.NewRouter(logger, cfg, postRepo, categoryRepo, tagRepo, aphorismRepo, commentRepo, postLikeRepo, articleRepo, legalDocumentRepo, frontPartRepo, sitemapRepo)
 
 	srv := &http.Server{
 		Addr:         fmt.Sprintf(":%d", cfg.Server.Port),

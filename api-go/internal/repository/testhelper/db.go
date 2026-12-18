@@ -26,7 +26,7 @@ type TestDB struct {
 }
 
 // NewTestDB starts a disposable PostgreSQL 18, creates the legacy tables below and applies the
-// modular-articles migration (api-symfony/migrations/sql/modular_articles.up.sql) on top of them.
+// modular-articles migration (testdata/modular_articles.up.sql) on top of them.
 func NewTestDB(t *testing.T) *TestDB {
 	t.Helper()
 
@@ -101,7 +101,7 @@ const (
 
 var statementSeparator = regexp.MustCompile(`(?m)^-- @@[ \t]*$`)
 
-// MigrationStatements reads a script from api-symfony/migrations/sql and splits it on "-- @@" lines.
+// MigrationStatements reads a script from testdata/ and splits it on "-- @@" lines.
 func MigrationStatements(tb testing.TB, name string) []string {
 	tb.Helper()
 
@@ -110,8 +110,7 @@ func MigrationStatements(tb testing.TB, name string) []string {
 		tb.Fatal("cannot locate testhelper source file")
 	}
 
-	// .../api-go/internal/repository/testhelper -> repository root is four levels up.
-	path := filepath.Join(filepath.Dir(thisFile), "..", "..", "..", "..", "api-symfony", "migrations", "sql", name)
+	path := filepath.Join(filepath.Dir(thisFile), "..", "testdata", name)
 	script, err := os.ReadFile(path)
 	if err != nil {
 		tb.Fatalf("cannot read migration script %s: %v", path, err)
@@ -148,7 +147,7 @@ func splitStatements(script string, separator *regexp.Regexp) []string {
 	return statements
 }
 
-// ApplyScript executes a migration script from api-symfony/migrations/sql in one transaction.
+// ApplyScript executes a script from testdata/ in one transaction.
 func (t *TestDB) ApplyScript(tb testing.TB, name string) {
 	tb.Helper()
 	t.ApplyStatements(tb, MigrationStatements(tb, name))

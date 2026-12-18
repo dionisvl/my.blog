@@ -1,0 +1,30 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+{{if .ID}}<p class="hint">{{if .Text}}Category{{else}}Tag{{end}} · Slug: {{.Slug}}. The slug is preserved when saving.</p>
+<p class="hint">Articles: {{.Posts}}.</p>{{end}}
+<form method="post" action="{{.Path}}{{if .ID}}/{{.ID}}{{end}}">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="t-title">Name</label>
+<input id="t-title" name="title" type="text" required maxlength="255" value="{{.Name}}">
+</div>
+{{if .Text}}<div class="form-group">
+<label for="t-detail">Full text</label>
+<textarea id="t-detail" name="detail_text" rows="8">
+{{.Detail}}</textarea>
+</div>
+<div class="form-group">
+<label for="t-preview">Preview text</label>
+<textarea id="t-preview" name="preview_text" rows="4">
+{{.Preview}}</textarea>
+</div>
+{{end}}
+<button type="submit">Save</button>
+</form>
+{{if .ID}}<p><a href="{{.Path}}/{{.ID}}/delete">Delete</a></p>{{end}}
+<p><a href="{{.Path}}">Back to list</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

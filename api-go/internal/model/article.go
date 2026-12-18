@@ -7,7 +7,7 @@ import (
 
 const (
 	// ContractVersion is the version of the JSON response contract of the article endpoints
-	// (see api-symfony/contracts/article-blocks/v1/CONTRACT.md).
+	// (see contracts/article-blocks/v1/CONTRACT.md).
 	ContractVersion = 1
 
 	RouteModeLegacy  = "legacy_canonical"
@@ -28,6 +28,20 @@ type LocaleLink struct {
 	URL         string    `json:"url"`
 	Title       string    `json:"title"`
 	PublishedAt time.Time `json:"published_at"`
+}
+
+// Sitemap holds the public pages of the generated sitemap.
+type Sitemap struct {
+	LegacyPosts []SitemapPost
+	Articles    []PublishedSitemapLocale
+	Categories  []string
+	Tags        []string
+}
+
+// SitemapPost is a public legacy post and its last change.
+type SitemapPost struct {
+	Slug      string     `bun:"slug"`
+	UpdatedAt *time.Time `bun:"updated_at"`
 }
 
 // PublishedSitemapLocale is one currently published locale of a neutral article.

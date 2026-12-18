@@ -1,7 +1,7 @@
 /**
  * TypeScript view of the modular article contract, schema_version 1.
  *
- * api-symfony/contracts/article-blocks/v1/schema.json is the source of truth; this file is maintained
+ * contracts/article-blocks/v1/schema.json (repository root) is the source of truth; this file is maintained
  * by hand to match it.
  *
  * Security notes for renderers:

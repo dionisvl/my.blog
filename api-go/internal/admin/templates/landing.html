@@ -1,0 +1,45 @@
+{{define "head"}}<link rel="stylesheet" href="/admin/assets/vendor/dataTables.dataTables.min.css">
+{{end}}
+{{define "content"}}<main>
+<div class="actions"><a class="button outline" href="/admin/articles/new">New article</a> <a class="button outline" href="/admin/posts/new">Legacy article</a></div>
+<section class="cards" aria-label="Overview">
+<div class="card"><b>{{.Summary.Posts}}</b><span>entries</span></div>
+<div class="card"><b>{{.Summary.Categories}}</b><span>categories</span></div>
+<div class="card"><b>{{.Summary.Users}}</b><span>users</span></div>
+</section>
+<h2>Articles</h2>
+{{if .Rows}}
+<div class="filters">
+<label>Search <input id="q" type="search" autocomplete="off"></label>
+<label>Language <select id="loc"><option value="all">All</option>{{range .Languages}}<option value="{{.Code}}">{{.Name}}</option>{{end}}</select></label>
+<label>Status <select id="st"><option value="all">All</option><option value="published">Published</option><option value="draft">Draft</option><option value="missing">Missing</option></select></label>
+<label>Sort by <select id="sort-field"><option value="5">Date</option><option value="4">Views</option><option value="1">Title</option><option value="0">ID</option></select></label>
+<label>Order <select id="sort-dir"><option value="desc">Descending</option><option value="asc">Ascending</option></select></label>
+</div>
+<div class="table-wrap">
+<table id="articles" class="display">
+<thead><tr><th>ID</th><th>Title</th><th>Type</th><th>Translations</th><th>Views</th><th>Date (UTC)</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr data-legacy="{{.LegacyState}}" data-translatable="{{if or .Modular .Translations}}true{{else}}false{{end}}">
+<td data-label="ID" data-order="{{.ID}}">{{.ID}}</td>
+<td data-label="Title" data-search="{{.Search}}">{{.Title}}<br><small>{{.Slug}}</small>{{with .EditURL}} · <a href="{{.}}">edit</a>{{end}}</td>
+<td data-label="Type">{{.TypeLabel}}{{with .TypeURL}} · <a href="{{.}}" target="_blank" rel="noopener">open</a>{{end}}</td>
+<td data-label="Translations"><div class="translations">
+{{range .Translations}}<span class="translation" data-locale="{{.Locale}}" data-state="{{.State}}"><a class="badge" href="{{.EditURL}}">{{.Code}} · {{.Label}}</a>{{with .URL}}<a href="{{.}}" target="_blank" rel="noopener" aria-label="View translation">↗</a>{{end}}</span>{{else}}<span class="hint">{{if .Modular}}No translations yet{{else}}Original language not set{{end}}</span>{{end}}
+{{with .AddTranslationURL}}<a href="{{.}}">Add translation</a>{{end}}
+</div></td>
+<td data-label="Views" data-order="{{.Views}}">{{.Views}}</td>
+<td data-label="Date" data-order="{{.DateUnix}}">{{.DateLabel}}</td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+{{else}}
+<p class="empty">No articles yet.</p>
+{{end}}
+</main>{{end}}
+{{define "foot"}}{{if .Rows}}<script src="/admin/assets/vendor/jquery.min.js"></script>
+<script src="/admin/assets/vendor/datatables.net.min.js"></script>
+<script src="/admin/assets/vendor/dataTables.dataTables.min.js"></script>
+<script src="/admin/assets/app.js"></script>
+{{end}}{{end}}

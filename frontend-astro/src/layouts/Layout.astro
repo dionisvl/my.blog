@@ -4,7 +4,8 @@ import { CONTACT_ADDRESS } from "astro:env/server";
 import type { ArticleLocale } from "../contracts/article-blocks/v1/types";
 import { LANGUAGE_LABELS, messagesFor } from "../lib/i18n";
 import { preferredLanguage } from "../lib/host";
-import { getCachedRandomPost } from "../lib/api";
+import { getCachedRandomPost, getFrontParts } from "../lib/api";
+import FrontParts from "../components/FrontParts.astro";
 import { absoluteUrl, canonicalFor } from "../lib/url";
 import { isGeoIpLocaleRoutingEnabled } from "../lib/geoip-config";
 import "../styles/global.css";
@@ -35,8 +36,11 @@ const {
 } = Astro.props;
 
 const m = messagesFor(lang);
-// The footer post is decoration: an API failure must not break the page.
+// Both are decoration: an API failure must not break the page. The components request starts first, so the two run
+// together.
+const frontPartsRequest = getFrontParts();
 const randomPost = (await getCachedRandomPost(lang)) ?? undefined;
+const frontParts = await frontPartsRequest;
 
 // Article pages offer only the languages that article is published in; other pages offer every site language.
 const switcherLocales = (
@@ -291,7 +295,7 @@ const currentYear = new Date().getFullYear();
 
           <a
             class="block w-full rounded px-2 py-2 font-medium text-gray-300 hover:text-blue-400 md:w-auto md:rounded-none md:px-0 md:py-0"
-            href="/login"
+            href="/admin/login"
           >
             {m.nav.login}
           </a>
@@ -331,6 +335,13 @@ const currentYear = new Date().getFullYear();
 
     <!-- Main Content -->
     <main role="main" class="flex-1">
+      {frontParts.length > 0 && (
+        <div class="mt-6 bg-gray-900">
+          <div class="container mx-auto max-w-7xl px-4">
+            <FrontParts parts={frontParts} />
+          </div>
+        </div>
+      )}
       <div class="mt-6 bg-gray-900">
         <div class="container mx-auto max-w-7xl px-4">
           <div class="flex flex-wrap">

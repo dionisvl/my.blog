@@ -1,0 +1,12 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{range .Issues}}<p class="error" role="alert">{{.Message}}</p>{{end}}
+<p>Fragment “{{.Name}}” will be deleted. If enabled, it will immediately disappear from the site. This cannot be undone.</p>
+<form method="post" action="/admin/frontparts/{{.ID}}/delete">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="btn-danger">Delete permanently</button>
+</form>
+<p><a href="/admin/frontparts/{{.ID}}">Cancel</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}
