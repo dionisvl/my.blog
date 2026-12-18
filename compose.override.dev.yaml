@@ -6,9 +6,12 @@ services:
       - "--api.dashboard=true"
       - "--api.insecure=true"
       - "--entrypoints.web.address=:80"
+      # Admin over TLS only. Traefik's default certificate is used; the port is configurable so it does not clash.
+      - "--entrypoints.websecure.address=:443"
     ports:
       - "80:80"
       - "8080:8080"
+      - "${DEV_HTTPS_PORT:?set DEV_HTTPS_PORT in .env, for example 8443}:443"
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.dashboard.rule=Host(`traefik.localhost`)"
@@ -16,30 +19,6 @@ services:
       - "traefik.http.routers.dashboard.entrypoints=web"
     networks:
       - app-network
-
-  symfony:
-    build:
-      context: ./api-symfony
-      dockerfile: ./Dockerfile
-      target: dev
-    volumes:
-      - ./api-symfony:/app:rw
-      - ./api-symfony/Caddyfile.dev:/etc/caddy/Caddyfile:ro
-      - ./api-symfony/php/conf.d/opcache.dev.ini:/usr/local/etc/php/conf.d/opcache.dev.ini:ro
-      - ./.docker/php/media-upload.ini:/usr/local/etc/php/conf.d/zz-media-upload.ini:ro
-    labels:
-      - "traefik.enable=true"
-      # Symfony serves ONLY admin/login/logout; the public front is Astro.
-      - "traefik.http.routers.symfony.rule=Host(`${MAIN_HOST}`) && (PathPrefix(`/admin`) || Path(`/login`) || Path(`/logout`))"
-      - "traefik.http.routers.symfony.priority=50"
-      - "traefik.http.routers.symfony.entrypoints=web"
-      # Admin-only static assets that Symfony serves; route them to Symfony so Astro
-      # (which owns /css, /js front bundles) doesn't swallow them with a 404.
-      - "traefik.http.routers.symfony-admin-assets.rule=Host(`${MAIN_HOST}`) && PathPrefix(`/admin-assets`)"
-      - "traefik.http.routers.symfony-admin-assets.priority=70"
-      - "traefik.http.routers.symfony-admin-assets.entrypoints=web"
-      - "traefik.http.routers.symfony-admin-assets.service=symfony"
-      - "traefik.http.services.symfony.loadbalancer.server.port=80"
 
   pets-app:
     volumes:
@@ -58,6 +37,8 @@ services:
     env_file:
       - path: ./api-go/.env
         required: true
+    environment:
+      MEDIA_BASE_URL: /storage
     labels:
       - "traefik.enable=true"
       - "traefik.http.routers.api-go-direct.rule=Host(`${API_GO_HOST}`)"
@@ -75,6 +56,29 @@ services:
       - "traefik.http.routers.api-go-seo.entrypoints=web"
       - "traefik.http.routers.api-go-seo.service=api-go"
       - "traefik.http.services.api-go.loadbalancer.server.port=8081"
+
+  admin:
+    environment:
+      # The origin the browser sends: scheme, host and the dev HTTPS port must match exactly.
+      ADMIN_ORIGINS: "https://${MAIN_HOST}:${DEV_HTTPS_PORT:?set DEV_HTTPS_PORT in .env, for example 8443}"
+      MEDIA_DRIVER: local
+      MEDIA_BASE_URL: /storage
+    # allowedHost takes the dev origin's host and port, so the probe sends MAIN_HOST:DEV_HTTPS_PORT.
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Host: ${MAIN_HOST}:${DEV_HTTPS_PORT}", "http://127.0.0.1:8082/admin/login"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    labels:
+      - "traefik.enable=true"
+      # Only /admin and /admin/ (and their subpaths), over TLS. No plaintext router in development.
+      - "traefik.http.routers.admin.rule=Host(`${MAIN_HOST}`) && (Path(`/admin`) || PathPrefix(`/admin/`))"
+      - "traefik.http.routers.admin.entrypoints=websecure"
+      - "traefik.http.routers.admin.tls=true"
+      - "traefik.http.routers.admin.priority=50"
+      - "traefik.http.routers.admin.service=admin"
+      - "traefik.http.services.admin.loadbalancer.server.port=8082"
 
   astro-frontend:
     build:

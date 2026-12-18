@@ -1,0 +1,18 @@
+---
+// Allowlisted local component: a title and a short text. Both are escaped by Astro; nothing from the API is HTML.
+interface Props {
+  title: string;
+  text: string;
+  component: string;
+}
+
+const { title, text, component } = Astro.props;
+---
+
+<aside
+  class="my-6 w-full rounded border border-gray-700 bg-gray-800 p-4 text-gray-100"
+  data-front-part={component}
+>
+  <h2 class="mb-2 text-lg font-semibold">{title}</h2>
+  <p class="whitespace-pre-line text-gray-300">{text}</p>
+</aside>

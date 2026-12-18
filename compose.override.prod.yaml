@@ -47,7 +47,7 @@ services:
       - app-network
     labels:
       - "traefik.enable=true"
-      # Blog middlewares (used by the Astro, Symfony, Go and media routers below).
+      # Blog middlewares (used by the Astro, admin, Go and media routers below).
       - "traefik.http.middlewares.blog-headers.headers.stsSeconds=31536000"
       - "traefik.http.middlewares.blog-headers.headers.contentTypeNosniff=true"
       - "traefik.http.middlewares.blog-headers.headers.referrerPolicy=strict-origin-when-cross-origin"
@@ -112,74 +112,44 @@ services:
     networks:
       - app-network
 
-  symfony:
-    user: "33:33"
+  admin:
+    user: "1000:1000"
     environment:
-      # Only Traefik talks to Symfony (REMOTE_ADDR does not work in FrankenPHP worker mode); Host/Prefix are not trusted.
-      SYMFONY_TRUSTED_PROXIES: "PRIVATE_SUBNETS,${CF_IPS:?set CF_IPS in .env}"
-      SYMFONY_TRUSTED_HEADERS: "x-forwarded-for,x-forwarded-proto,x-forwarded-port"
-      XDG_CONFIG_HOME: /tmp/frankenphp-config
-      XDG_DATA_HOME: /tmp/frankenphp-data
-    tmpfs:
-      - /app/var/cache:uid=33,gid=33,mode=0750,size=128m
-    volumes:
-      - ./data/media-private:/app/var/media-private
-      - ./.docker/php/session-upload-progress.ini:/usr/local/etc/php/conf.d/zz-session-upload-progress.ini:ro
-      - ./.docker/php/media-upload.ini:/usr/local/etc/php/conf.d/zz-media-upload.ini:ro
-    image: ${SYMFONY_IMAGE:-${DOCKER_REGISTRY_SERVER}/my-blog-symfony:${PHP_VERSION}}
-    build:
-      context: ./api-symfony
-      dockerfile: ./Dockerfile
-      target: prod
-      args:
-        PHP_VERSION: ${PHP_VERSION}
-    #    volumes:
-    #      - ./api-symfony/php/conf.d/opcache.prod.ini:/usr/local/etc/php/conf.d/opcache.prod.ini:ro
+      ADMIN_ORIGINS: "${ADMIN_ORIGINS:?set ADMIN_ORIGINS in .env, for example https://<MAIN_HOST>}"
+      # S3 (media-s3 on the internal network) by default. Set MEDIA_DRIVER=local in .env to fall back to local storage.
+      MEDIA_DRIVER: "${MEDIA_DRIVER:-s3}"
+      MEDIA_BASE_URL: "${MEDIA_BASE_URL:-/media}"
+      MEDIA_S3_ENDPOINT: "http://media-s3:9000"
+      MEDIA_S3_REGION: "${MEDIA_S3_REGION:-us-east-1}"
+      MEDIA_S3_PATH_STYLE: "true"
+      # Fixed to match the Traefik rewrite of /media/ (media-s3 labels). Not configurable.
+      MEDIA_S3_PUBLIC_BUCKET: media-public
+      MEDIA_S3_PRIVATE_BUCKET: "${MEDIA_S3_PRIVATE_BUCKET:-media-private}"
+      MEDIA_S3_ACCESS_KEY: "${MEDIA_S3_KEY:?set MEDIA_S3_KEY in .env}"
+      MEDIA_S3_SECRET_KEY: "${MEDIA_S3_SECRET:?set MEDIA_S3_SECRET in .env}"
     labels:
       - "traefik.enable=true"
-
-      # NEW DOMAIN - Symfony serves ONLY admin/login/logout; public front is Astro.
-      # HTTP (admin area)
-      - "traefik.http.routers.symfony-http.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && (PathPrefix(`/admin`) || Path(`/login`) || Path(`/logout`))"
-      - "traefik.http.routers.symfony-http.entrypoints=web"
-      - "traefik.http.routers.symfony-http.priority=50"
-      - "traefik.http.routers.symfony-http.service=symfony"
-
-      # HTTPS (admin area, main)
-      - "traefik.http.routers.symfony.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && (PathPrefix(`/admin`) || Path(`/login`) || Path(`/logout`))"
-      - "traefik.http.routers.symfony.entrypoints=websecure"
-      - "traefik.http.routers.symfony.priority=50"
-      - "traefik.http.routers.symfony.tls.certresolver=myresolver"
-      - "traefik.http.routers.symfony.middlewares=blog-headers@docker"
-      - "traefik.http.routers.symfony.service=symfony"
-
-      # Admin-only static assets served by Symfony (Astro owns /css, /js front bundles).
-      - "traefik.http.routers.symfony-admin-assets.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && PathPrefix(`/admin-assets`)"
-      - "traefik.http.routers.symfony-admin-assets.entrypoints=websecure"
-      - "traefik.http.routers.symfony-admin-assets.priority=70"
-      - "traefik.http.routers.symfony-admin-assets.tls.certresolver=myresolver"
-      - "traefik.http.routers.symfony-admin-assets.middlewares=blog-headers@docker"
-      - "traefik.http.routers.symfony-admin-assets.service=symfony"
-
-      # Legacy pre-migration links pointed at /css/* and /js/* for admin assets, which
-      # now live under /admin-assets. Astro owns those prefixes here and would 404 them.
-      - "traefik.http.middlewares.legacy-admin-assets.redirectregex.regex=^https?://[^/]+/((?:css/(?:admin|some_admin_fix|bootstrap5-adminlte-compat)\\.css|js/(?:admin|some_fix_admin)\\.js))$$"
-      - "traefik.http.middlewares.legacy-admin-assets.redirectregex.replacement=https://${MAIN_HOST}/admin-assets/$${1}"
-      - "traefik.http.middlewares.legacy-admin-assets.redirectregex.permanent=true"
-      - "traefik.http.routers.symfony-legacy-admin-assets.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && (Path(`/css/admin.css`) || Path(`/css/some_admin_fix.css`) || Path(`/css/bootstrap5-adminlte-compat.css`) || Path(`/js/admin.js`) || Path(`/js/some_fix_admin.js`))"
-      - "traefik.http.routers.symfony-legacy-admin-assets.entrypoints=websecure"
-      - "traefik.http.routers.symfony-legacy-admin-assets.priority=90"
-      - "traefik.http.routers.symfony-legacy-admin-assets.tls.certresolver=myresolver"
-      - "traefik.http.routers.symfony-legacy-admin-assets.middlewares=legacy-admin-assets@docker"
-      - "traefik.http.routers.symfony-legacy-admin-assets.service=symfony"
-
-      - "traefik.http.services.symfony.loadbalancer.server.port=80"
+      # Only /admin and /admin/ (and their subpaths). /admin-other is not routed here. The admin serves its own
+      # assets under /admin/assets/.
+      - "traefik.http.routers.admin-http.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && (Path(`/admin`) || PathPrefix(`/admin/`))"
+      - "traefik.http.routers.admin-http.entrypoints=web"
+      - "traefik.http.routers.admin-http.priority=50"
+      - "traefik.http.routers.admin-http.service=admin"
+      - "traefik.http.routers.admin.rule=(Host(`${MAIN_HOST}`) || Host(`www.${MAIN_HOST}`)) && (Path(`/admin`) || PathPrefix(`/admin/`))"
+      - "traefik.http.routers.admin.entrypoints=websecure"
+      - "traefik.http.routers.admin.priority=50"
+      - "traefik.http.routers.admin.tls.certresolver=myresolver"
+      - "traefik.http.routers.admin.middlewares=blog-headers@docker"
+      - "traefik.http.routers.admin.service=admin"
+      - "traefik.http.services.admin.loadbalancer.server.port=8082"
 
   api-go:
     user: "1000:1000"
     environment:
       # Client IP for likes: X-Forwarded-For is believed only from these peers.
       TRUSTED_PROXIES: "127.0.0.0/8,::1/128,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,fc00::/7,${CF_IPS:?set CF_IPS in .env}"
+      # The same public base the admin writes: image URLs in the API and in the admin must agree.
+      MEDIA_BASE_URL: "${MEDIA_BASE_URL:-/media}"
     env_file:
       - path: ./api-go/.env.production
         required: true

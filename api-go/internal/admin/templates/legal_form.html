@@ -1,0 +1,37 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+{{if .New}}<form method="post" action="/admin/documents">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="d-slug">Slug: lowercase Latin letters, digits and hyphens</label>
+<input id="d-slug" name="slug" type="text" required maxlength="64" pattern="[a-z0-9]+(-[a-z0-9]+)*" value="{{.Slug}}">
+</div>
+<div class="form-group">
+<label for="d-locale">Language</label>
+<select id="d-locale" name="locale">
+<option value="ru"{{if eq .Locale "ru"}} selected{{end}}>ru</option>
+<option value="en"{{if eq .Locale "en"}} selected{{end}}>en</option>
+</select>
+</div>
+{{else}}<p class="hint">Slug: {{.Slug}} · language: {{.Locale}} · version {{.Version}} · updated {{.UpdatedAt.UTC.Format "2006-01-02 15:04"}} UTC. The slug and language cannot be changed.</p>
+<form method="post" action="/admin/documents/{{.Slug}}/{{.Locale}}">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+{{end}}
+<div class="form-group">
+<label for="d-title">Title</label>
+<input id="d-title" name="title" type="text" required maxlength="300" value="{{.Name}}">
+</div>
+<div class="form-group">
+<label for="d-body">Body (Markdown)</label>
+<textarea id="d-body" name="body_md" rows="24" spellcheck="false">
+{{.Body}}</textarea>
+</div>
+<button type="submit">Save</button>
+</form>
+{{if not .New}}{{if .Required}}<p class="hint">Required document: it can be edited but not deleted.</p>{{else}}<p><a href="/admin/documents/{{.Slug}}/{{.Locale}}/delete">Delete</a></p>{{end}}{{end}}
+<p><a href="/admin/documents">Back to list</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

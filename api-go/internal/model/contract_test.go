@@ -12,9 +12,9 @@ import (
 	"api-go/internal/model"
 )
 
-// The article block contract lives in api-symfony/contracts/article-blocks/v1. Go only transports the
+// The article block contract lives in contracts/article-blocks/v1 at the repository root. Go only transports the
 // document, so these tests check the Go constants against the schema and the shape of every golden fixture.
-const sourceDir = "../../../api-symfony/contracts/article-blocks/v1"
+const sourceDir = "../../../contracts/article-blocks/v1"
 
 var expectedBlockTypes = []string{
 	"richText", "comparisonTable", "productCard", "faq", "cta", "cardSelector", "sources", "sponsoredDisclosure", "customCode",

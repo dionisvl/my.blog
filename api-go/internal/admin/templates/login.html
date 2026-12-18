@@ -1,0 +1,18 @@
+{{define "bodyattrs"}}class="auth-page"{{end}}
+{{define "shell"}}<header class="container"><a href="/">Back to blog</a></header>{{end}}
+{{define "head"}}{{end}}
+{{define "content"}}<main class="login">
+<h1>{{.Title}}</h1>
+{{if .Error}}<p role="alert" data-variant="danger">{{.Error}}</p>{{end}}
+{{if .Login}}
+<form method="post" action="/admin/login">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<label>E-mail <input type="email" name="email" autocomplete="username" maxlength="255" required></label>
+<label>Password <input type="password" name="password" autocomplete="current-password" maxlength="72" required></label>
+<button type="submit">Sign in</button>
+</form>
+{{else}}
+<p><a href="/admin/login">Admin sign in</a></p>
+{{end}}
+</main>{{end}}
+{{define "foot"}}{{end}}

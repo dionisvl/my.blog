@@ -1,0 +1,63 @@
+/* Layout, editor and DataTables integration; base controls and theme come from Oat. */
+:root { color-scheme: dark; }
+.translations { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.translation { display: inline-flex; align-items: center; gap: var(--space-1); }
+[data-sidebar-layout] > main { padding: var(--space-4); }
+[data-topnav] strong { flex: 1; }
+[data-sidebar] footer button { width: 100%; }
+.login { width: min(28rem, 100%); margin: 8vh auto; padding: var(--space-4); }
+main > h1, main code { overflow-wrap: anywhere; }
+input[type=file] { max-width: 100%; min-width: 0; }
+.actions, .filters, .tabs, .ed-tools, .ed-toolbar, .ed-add { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.actions, .filters, .tabs { margin-block: var(--space-3); }
+.filters label { flex: 1 1 9rem; min-width: 0; }
+.cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-block-end: var(--space-4); }
+.cards .card { display: flex; flex-direction: column; }
+.cards b { font-size: var(--text-3); }
+.form-group, .checkbox { margin-block: var(--space-3); }
+.form-group label, .ed-label { display: block; }
+.table-wrap { min-width: 0; overflow-x: auto; }
+table.display { width: 100% !important; }
+table.display th { white-space: nowrap; }
+table.display td { vertical-align: top; }
+table.display td small { overflow-wrap: anywhere; }
+.dt-container .dt-length select { width: auto; display: inline-block; }
+.dt-container .dt-layout-row { gap: var(--space-2); flex-wrap: wrap; }
+.dt-container .dt-layout-cell { min-width: 0; }
+.ed-block { margin-block: var(--space-3); }
+.ed-block header { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.ed-block h2 { margin: 0; font-size: var(--text-5); }
+.ed-toolbar { margin-block: var(--space-2); }
+.ed-surface, .ed-list { border: 1px solid var(--border); border-radius: var(--radius-medium); padding: var(--space-3); }
+.ed-tiptap { min-height: 10rem; outline: none; }
+.ed-tiptap:focus-visible { outline: 2px solid var(--ring); outline-offset: 3px; }
+.ed-tiptap ul, .ed-tiptap ol { padding-inline-start: var(--space-5); }
+.ed-item, .ed-cell { border-block-start: 1px solid var(--border); padding-block: var(--space-2); }
+.ed-id { font-size: var(--text-8); color: var(--muted-foreground); }
+.ed-readonly, .mono { font-family: var(--font-mono); }
+.ed-readonly { white-space: pre-wrap; overflow: auto; max-height: 70vh; }
+.ed-add { margin-block-start: var(--space-3); }
+.ed-add select { flex: 1 1 12rem; }
+.hint { color: var(--muted-foreground); }
+.snippet { max-width: 42rem; overflow-wrap: anywhere; }
+.snippet-url { color: var(--success); }
+.snippet-title { font-size: var(--text-5); }
+.snippet p { margin-block: var(--space-1); }
+[hidden] { display: none !important; }
+@media (max-width: 768px) {
+  [data-sidebar-layout] > main { padding: var(--space-3); }
+  /* Keep iPhone inputs from zooming and touch targets usable. */
+  input, select, textarea { font-size: 1rem !important; }
+  button, .button, [data-sidebar] a { min-block-size: 2.75rem; }
+  .cards { gap: var(--space-2); }
+  .cards .card { padding: var(--space-2); }
+  .cards .card span { font-size: var(--text-8); }
+  .filters label { flex-basis: 100%; }
+  .table-wrap { overflow: visible; }
+  table.display thead { display: none; }
+  table.display, table.display tbody, table.display tr, table.display td { display: block; width: 100%; }
+  table.display tr { border: 1px solid var(--border); border-radius: var(--radius-medium); margin-block: var(--space-3); padding: var(--space-2); }
+  table.display td { border: 0; padding: var(--space-1); overflow-wrap: anywhere; text-align: start; }
+  table.display td::before { content: attr(data-label) ": "; font-weight: var(--font-semibold); color: var(--muted-foreground); }
+  table.display a { display: inline-block; white-space: nowrap; overflow-wrap: normal; }
+}

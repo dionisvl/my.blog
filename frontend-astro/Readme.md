@@ -27,21 +27,9 @@ pnpm install
 pnpm dev
 ```
 
-## Environment variables
+## Configuration
 
-| Variable                          | Description                                               |
-| --------------------------------- | --------------------------------------------------------- |
-| `API_URL`                         | Go API URL, e.g. `http://api-go:8081`                     |
-| `API_KEY`                         | API key; compose sets it from `GO_API_KEY` in root `.env` |
-| `PUBLIC_SITE_URL`                 | Canonical site URL; its host is the only one Astro trusts |
-| `PUBLIC_SITE_TITLE`               | Site title                                                |
-| `PUBLIC_SITE_AUTHOR`              | Site author                                               |
-| `PUBLIC_SITE_DESC`                | Meta description                                          |
-| `PUBLIC_GOOGLE_SITE_VERIFICATION` | Google Search Console meta tag (optional)                 |
-| `GEOIP_LOCALE_ROUTING_ENABLED`    | Geo-IP host routing, off by default (prod only)           |
-
-`API_URL` and `API_KEY` are server-only and never reach the browser. In production the
-`PUBLIC_*` values are baked in at build time.
+See `.env.example`. In production the `PUBLIC_*` values are baked in at build time.
 
 ## Scripts
 
@@ -72,7 +60,7 @@ src/
 │       ├── postlike/[postId].ts
 │       └── language-preference.ts
 ├── components/article/             renderers for article blocks
-├── contracts/article-blocks/v1/    JSON contract shared with Symfony
+├── contracts/article-blocks/v1/    TypeScript types of the JSON contract
 ├── layouts/Layout.astro
 ├── lib/                            API client, types, i18n, geo-IP, URL helpers
 ├── middleware.ts                   geo-IP host routing
@@ -87,7 +75,7 @@ tests/                              unit tests
 - The browser never calls `api-go` directly: writes go through the `src/pages/api/` routes,
   which add the API key server-side.
 - Modular articles are stored as typed blocks. The contract in `src/contracts/article-blocks/v1/`
-  mirrors `api-symfony/contracts/article-blocks/v1/`.
+  mirrors `contracts/article-blocks/v1/` at the repository root.
 - Article language and geo-IP host routing are described in
   [Docs/geoip-host-routing.md](../Docs/geoip-host-routing.md).
 - Traefik sends everything on `MAIN_HOST` to Astro except the admin, storage and SEO paths.

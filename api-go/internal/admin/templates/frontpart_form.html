@@ -1,0 +1,54 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+<p class="hint">{{.Scope}}</p>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+{{if not .New}}<p class="hint">State: {{.Row.State}}. The legacy data below is read-only and is never displayed on the site.</p>{{end}}
+<form method="post" action="{{if .New}}/admin/frontparts{{else}}/admin/frontparts/{{.ID}}{{end}}">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="f-title">Name (up to 120 characters)</label>
+<input id="f-title" name="title" type="text" required maxlength="120" value="{{.Name}}">
+</div>
+<div class="form-group">
+<label for="f-component">Component</label>
+<select id="f-component" name="component">
+<option value="">choose</option>
+{{range .Options}}<option value="{{.Key}}"{{if .Selected}} selected{{end}}>{{.Label}} ({{.Key}})</option>
+{{end}}</select>
+</div>
+<div class="form-group">
+<label for="f-text">Text (up to 500 characters)</label>
+<textarea id="f-text" name="preview_text" rows="5">
+{{.Text}}</textarea>
+</div>
+<div class="form-group">
+<label for="f-position">Position (0–999, lower appears first)</label>
+<input id="f-position" name="position" type="number" min="0" max="999" value="{{.Position}}">
+</div>
+<button type="submit">Save</button>
+</form>
+{{if not .New}}
+<h2>Site visibility</h2>
+<form method="post" action="/admin/frontparts/{{.ID}}/enable">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit">Enable</button>
+</form>
+<form method="post" action="/admin/frontparts/{{.ID}}/disable">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit">Disable</button>
+</form>
+<p><a href="/admin/frontparts/{{.ID}}/preview">Preview</a> · <a href="/admin/frontparts/{{.ID}}/delete">Delete</a></p>
+<h2>Legacy data (read-only)</h2>
+<dl>
+<dt>Type</dt><dd>{{.Row.Type}}</dd>
+<dt>Category</dt><dd>{{.Row.CategoryName}}</dd>
+<dt>Link</dt><dd>{{.Row.URL}}</dd>
+<dt>Status</dt><dd>{{.Row.Status}}</dd>
+<dt>Full text</dt><dd><div class="ed-readonly">{{.Row.DetailText}}</div></dd>
+</dl>
+{{end}}
+<p><a href="/admin/frontparts">Back to list</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

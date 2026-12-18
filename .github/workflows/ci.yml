@@ -15,50 +15,87 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  php-test:
+  go:
     runs-on: ubuntu-latest
-    env:
-      APP_ENV: test
-      DEFAULT_URI: http://localhost
     steps:
       - uses: actions/checkout@v4
 
-      - uses: ./.github/actions/setup-symfony
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
 
-      - name: Run SQLite tests
-        working-directory: api-symfony
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
+
+      # The admin binary embeds assets/vendor: build it before anything compiles the module.
+      - name: Build admin assets
+        working-directory: api-go/internal/admin
+        run: |
+          npm ci --ignore-scripts
+          npm run build
+
+      - name: Check Go formatting
+        working-directory: api-go
+        run: test -z "$(gofmt -l .)" || { gofmt -l .; exit 1; }
+
+      - name: Test Go API, admin and PostgreSQL migration
+        working-directory: api-go
         env:
-          DATABASE_URL: sqlite:///${{ runner.temp }}/article-ci.sqlite
-        run: ./vendor/bin/phpunit --testdox
+          TESTCONTAINERS_RYUK_DISABLED: 'true'
+        run: go test -tags nodynamic -count=1 ./...
 
-  php-lint:
+      - name: Vet Go API
+        working-directory: api-go
+        run: go vet -tags nodynamic ./...
+
+      - name: Lint Go API
+        run: docker run --rm -v "$PWD/api-go:/src" -w /src golangci/golangci-lint:v2.15.0 golangci-lint run --build-tags nodynamic ./...
+
+  build-binaries:
     runs-on: ubuntu-latest
-    env:
-      APP_ENV: test
-      APP_DEBUG: '1'
-      DEFAULT_URI: http://localhost
     steps:
       - uses: actions/checkout@v4
 
-      - uses: ./.github/actions/setup-symfony
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: api-go/go.mod
+          cache-dependency-path: api-go/go.sum
 
-      - name: Warm up the test container for PHPStan
-        working-directory: api-symfony
-        run: php bin/console cache:warmup
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
 
-      - name: PHPStan
-        working-directory: api-symfony
-        run: ./vendor/bin/phpstan analyse --memory-limit=2048M --no-progress
+      # The admin binary embeds assets/vendor, so the admin assets are built first, as in the admin image.
+      - name: Build admin assets
+        working-directory: api-go/internal/admin
+        run: |
+          npm ci --ignore-scripts
+          npm run build
 
-      - name: PHP CS Fixer
-        working-directory: api-symfony
-        run: ./vendor/bin/php-cs-fixer fix --dry-run --diff
+      - name: Build api and admin binaries
+        working-directory: api-go
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -tags nodynamic -o "$RUNNER_TEMP/bin/api-go" ./cmd/api
+          go build -tags nodynamic -o "$RUNNER_TEMP/bin/admin" ./cmd/admin
+          test -x "$RUNNER_TEMP/bin/api-go"
+          test -x "$RUNNER_TEMP/bin/admin"
 
-  cross-runtime:
+  # Publication chain: API start (migrates) -> Go publisher -> API read -> Astro SSR page.
+  # Everything runs against a fresh PostgreSQL in this job only. The values below are CI placeholders, not credentials.
+  publish-chain:
     runs-on: ubuntu-latest
     env:
-      APP_ENV: test
-      DEFAULT_URI: http://localhost
+      PG_URL_BASE: postgres://article:article-ci-only@127.0.0.1:5432
+      API_KEY: ci-api-key
+      LIKE_HASH_SECRET: ci-only-like-secret
+      # Pinned to the image versions (IMAGE_NODE_VERSION, IMAGE_PNPM_VERSION). No Corepack.
+      PNPM_VERSION: '12.21.0'
     services:
       postgres:
         image: postgres:18.7-alpine
@@ -77,129 +114,117 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: ./.github/actions/setup-symfony
-
-      - name: Create PostgreSQL test database
-        env:
-          PGPASSWORD: article-ci-only
-        run: psql -h 127.0.0.1 -U article -d article_ci -c 'CREATE DATABASE article_ci_test'
-
-      - name: Run PostgreSQL publishing tests
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_ci?serverVersion=18.0.0
-        run: ./vendor/bin/phpunit tests/Functional/ArticlePublisherTest.php --no-progress
-
-      - name: Setup Go for cross-runtime verification
-        uses: actions/setup-go@v6
+      - uses: actions/setup-go@v6
         with:
           go-version-file: api-go/go.mod
           cache-dependency-path: api-go/go.sum
 
-      - name: Publish fixture with Symfony
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_ci?serverVersion=18.0.0
-        run: ./vendor/bin/phpunit tests/Functional/ArticlePublisherTest.php --filter testPublishMakesTheAnchorVisibleWithEscapedCardFields --no-progress
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26.13.1'
 
-      - name: Read Symfony publication with Go
+      - name: Build the API binary
         working-directory: api-go
         env:
-          ARTICLE_PHP_PUBLISHED_DSN: postgres://article:article-ci-only@127.0.0.1:5432/article_ci_test?sslmode=disable
-        run: go test -count=1 -run '^TestArticles_ConsumePhpPublishedLocale$' ./internal/repository
+          CGO_ENABLED: '0'
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          go build -tags nodynamic -o "$RUNNER_TEMP/bin/api-go" ./cmd/api
 
-      # Migrated-schema smoke: baseline schema + real Doctrine migration class, isolated from article_ci_test.
-      # Doctrine's when@test dbname_suffix turns DATABASE_URL base article_migration_ci into article_migration_ci_test.
-      - name: Recreate migrated-schema smoke database
+      - name: Create blog database
         env:
           PGPASSWORD: article-ci-only
-        run: |
-          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U article -d article_ci -c 'DROP DATABASE IF EXISTS article_migration_ci_test WITH (FORCE)'
-          psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U article -d article_ci -c 'CREATE DATABASE article_migration_ci_test'
+        run: psql -X -v ON_ERROR_STOP=1 -h 127.0.0.1 -U article -d article_ci -c 'CREATE DATABASE blog_e2e'
 
-      - name: Restore production baseline into migrated-schema smoke database
-        env:
-          PGPASSWORD: article-ci-only
-        run: |
-          set -euo pipefail
-          baseline=api-go/internal/repository/testdata/prod_baseline.sql
-          converted="$RUNNER_TEMP/prod_baseline.psql.sql"
-          # Only exact "-- @@" lines become ";" terminators; every other line (including comments) is kept verbatim.
-          awk '/^-- @@[ \t]*$/ { print ";"; next } { print } END { print ";" }' "$baseline" > "$converted"
-          psql -X -1 -v ON_ERROR_STOP=1 -h 127.0.0.1 -U article -d article_migration_ci_test -f "$converted"
-
-      - name: Migrate migrated-schema smoke database with Doctrine
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_migration_ci?serverVersion=18.0.0
-        run: php bin/console doctrine:migrations:migrate --no-interaction
-
-      - name: Publish migrated-schema smoke fixture with Symfony
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_migration_ci?serverVersion=18.0.0
-        run: php tests/Support/article_migrated_schema_smoke.php publish
-
-      - name: Read migrated-schema smoke publication with Go
+      - name: Start the API
         working-directory: api-go
         env:
-          ARTICLE_PHP_PUBLISHED_DSN: postgres://article:article-ci-only@127.0.0.1:5432/article_migration_ci_test?sslmode=disable
+          DATABASE_URL: ${{ env.PG_URL_BASE }}/blog_e2e?sslmode=disable
+          APP_ENV: dev
+          MAIN_HOST: localhost
+          STORAGE_DIR: ${{ runner.temp }}/storage
+        run: |
+          mkdir -p "$STORAGE_DIR"
+          nohup "$RUNNER_TEMP/bin/api-go" > "$RUNNER_TEMP/api.log" 2>&1 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8081/api/health && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/api.log"
+          exit 1
+
+      - name: Check the schema version
+        run: |
+          PGPASSWORD=article-ci-only psql -X -A -t -h 127.0.0.1 -U article -d blog_e2e \
+            -c "SELECT max(version_id) FROM goose_db_version WHERE is_applied" | grep -qx '2'
+
+      - name: Publish the contract fixture with the Go writer
+        working-directory: api-go
+        env:
+          E2E_DATABASE_URL: ${{ env.PG_URL_BASE }}/blog_e2e?sslmode=disable
         run: |
           set -o pipefail
-          go test -count=1 -v -run '^TestArticles_ConsumePhpPublishedLocale$' ./internal/repository | tee "$RUNNER_TEMP/go-migrated-smoke.log"
-          # The Go test skips silently without the DSN, so require an actual PASS line.
-          grep -q -- '--- PASS: TestArticles_ConsumePhpPublishedLocale ' "$RUNNER_TEMP/go-migrated-smoke.log"
+          go test -count=1 -v -run '^TestPublishFixtureForCI$' ./internal/e2e | tee "$RUNNER_TEMP/publish.log"
+          # The test skips silently without E2E_DATABASE_URL, so require an actual PASS line.
+          grep -q -- '--- PASS: TestPublishFixtureForCI ' "$RUNNER_TEMP/publish.log"
 
-      - name: Unpublish migrated-schema smoke fixture with Symfony
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_migration_ci?serverVersion=18.0.0
-        run: php tests/Support/article_migrated_schema_smoke.php unpublish
-
-      - name: Roll back migrated-schema smoke database with Doctrine
-        working-directory: api-symfony
-        env:
-          DATABASE_URL: postgresql://article:article-ci-only@127.0.0.1:5432/article_migration_ci?serverVersion=18.0.0
-        run: php bin/console doctrine:migrations:migrate --no-interaction first
-
-      - name: Verify migrated-schema smoke rollback
-        env:
-          PGPASSWORD: article-ci-only
+      - name: API serves the published locale
         run: |
           set -euo pipefail
-          psql_query() {
-            psql -X -A -t -v ON_ERROR_STOP=1 -h 127.0.0.1 -U article -d article_migration_ci_test -c "$1"
-          }
-          # Anchor is hidden (posts.status = true) and still present.
-          test "$(psql_query "SELECT count(*) FROM posts WHERE slug = 'modular-publish' AND status = true")" = 1
-          # DOWN drops post_locales, so the table must be absent.
-          test "$(psql_query "SELECT to_regclass('public.post_locales') IS NULL")" = t
-          # All migrations were rolled back, so no version rows remain.
-          test "$(psql_query "SELECT count(*) FROM doctrine_migration_versions")" = 0
+          curl -fsS -H "X-API-Key: $API_KEY" "http://127.0.0.1:8081/api/post/ci-publication/locale/ru" -o "$RUNNER_TEMP/api-locale.json"
+          grep -q 'CI публикация' "$RUNNER_TEMP/api-locale.json"
 
-  go-test:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
+      - name: Install pinned pnpm
+        run: npm install -g "pnpm@${PNPM_VERSION}"
 
-      - name: Setup Go
-        uses: actions/setup-go@v6
-        with:
-          go-version-file: api-go/go.mod
-          cache-dependency-path: api-go/go.sum
-
-      - name: Test Go API and PostgreSQL migration
-        working-directory: api-go
+      # Astro's env schema: API_URL and API_KEY are server-only (required); PUBLIC_SITE_* are client values (required).
+      - name: Build the Astro frontend against the CI API
+        working-directory: frontend-astro
         env:
-          TESTCONTAINERS_RYUK_DISABLED: 'true'
-        run: go test -count=1 ./...
+          API_URL: http://127.0.0.1:8081
+          API_KEY: ${{ env.API_KEY }}
+          PUBLIC_SITE_URL: http://127.0.0.1:4321
+          PUBLIC_SITE_TITLE: CI
+          PUBLIC_SITE_AUTHOR: CI
+          PUBLIC_SITE_DESC: CI publication check
+          ASTRO_TELEMETRY_DISABLED: '1'
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm build
 
-      - name: Vet Go API
-        working-directory: api-go
-        run: go vet ./...
+      - name: Start the Astro server
+        working-directory: frontend-astro
+        env:
+          HOST: 127.0.0.1
+          PORT: '4321'
+          API_URL: http://127.0.0.1:8081
+          API_KEY: ${{ env.API_KEY }}
+        run: |
+          nohup node dist/server/entry.mjs > "$RUNNER_TEMP/astro.log" 2>&1 &
+          for i in $(seq 1 30); do
+            # Any HTTP answer means the server is up; the page itself is checked below.
+            curl -sS http://127.0.0.1:4321/ -o /dev/null && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/astro.log"
+          exit 1
 
-      - name: Lint Go API
-        run: docker run --rm -v "$PWD/api-go:/src" -w /src golangci/golangci-lint:v2.15.0 golangci-lint run ./...
+      - name: Astro renders the published article
+        run: |
+          set -euo pipefail
+          curl -fsS http://127.0.0.1:4321/ru/post/ci-publication -o "$RUNNER_TEMP/page.html"
+          grep -q 'CI публикация' "$RUNNER_TEMP/page.html"
+
+      - name: Stop the API and Astro servers
+        if: always()
+        run: |
+          pkill -f "$RUNNER_TEMP/bin/api-go" || true
+          pkill -f "dist/server/entry.mjs" || true
+
+      - name: Show service logs on failure
+        if: failure()
+        run: |
+          cat "$RUNNER_TEMP/api.log" "$RUNNER_TEMP/astro.log" 2>/dev/null || true
 
   docker-build:
     runs-on: ubuntu-latest
@@ -207,24 +232,72 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - context: api-symfony
-            target: prod
-            smoke: php -v
           - context: api-go
-            target: ''
-            smoke: ''
+            target: api
+            smoke: test -x /usr/local/bin/api-go && ! command -v node
+          - context: api-go
+            target: admin
+            smoke: test -x /usr/local/bin/admin && ! command -v node
           - context: frontend-astro
             target: prod
             smoke: node --version
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build ${{ matrix.context }} image
-        run: docker build ${{ matrix.target && format('--target {0}', matrix.target) || '' }} -t ci-image ${{ matrix.context }}
+      - name: Build ${{ matrix.target }} image
+        run: docker build --target ${{ matrix.target }} -t ci-${{ matrix.target }} ${{ matrix.context }}
 
-      - name: Smoke-run ${{ matrix.context }} image
-        if: matrix.smoke != ''
-        run: docker run --rm ci-image ${{ matrix.smoke }}
+      - name: Smoke-check ${{ matrix.target }} image
+        run: docker run --rm --entrypoint sh ci-${{ matrix.target }} -c '${{ matrix.smoke }}'
+
+  compose-config:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # Placeholder values for interpolation only. The files are generated here and never committed.
+      - name: Generate placeholder environment files
+        run: |
+          cat > .env <<'EOF'
+          TRAEFIK_VERSION=v3.5
+          IMAGE_GO_VERSION=1.27.4
+          IMAGE_NODE_VERSION=26.13.1
+          IMAGE_NODE_DIGEST=sha256:0000000000000000000000000000000000000000000000000000000000000000
+          IMAGE_PNPM_VERSION=12.21.0
+          IMAGE_POSTGRES_VERSION=18.7
+          POSTGRES_USER=ci
+          POSTGRES_PASSWORD=ci-placeholder
+          POSTGRES_DB=blog
+          DB_PORT_EXTERNAL=5433
+          MAIN_HOST=example.test
+          OLD_HOST=old.example.test
+          API_GO_HOST=api.example.test
+          ADMIN_ORIGINS=https://example.test
+          CF_IPS=127.0.0.1/32
+          ACME_EMAIL=ci@example.test
+          DASHBOARD_AUTH=ci:ci-placeholder
+          GO_API_KEY=ci-placeholder
+          APP_ENV=dev
+          PETS_APP_DIR=/tmp
+          PHP_VERSION=8.5
+          MEDIA_S3_KEY=ci-placeholder
+          MEDIA_S3_SECRET=ci-placeholder
+          DEV_HTTPS_PORT=8443
+          DOCKER_REGISTRY_SERVER=registry.example.test
+          EOF
+          mkdir -p /tmp/pets-placeholder
+          touch api-go/.env api-go/.env.production
+          # Astro reaches the API by its service name on app-network (see compose.yml). API_KEY comes from the Compose
+          # environment, so it is not written here.
+          printf 'API_URL=http://api-go:8081\n' > frontend-astro/.env
+          printf 'API_URL=http://api-go:8081\n' > frontend-astro/.env.production
+          sed -i 's|PETS_APP_DIR=/tmp|PETS_APP_DIR=/tmp/pets-placeholder|' .env
+
+      - name: Validate the development Compose files
+        run: docker compose -f compose.yml -f compose.override.dev.yaml config --quiet
+
+      - name: Validate the production Compose files
+        run: docker compose -f compose.yml -f compose.override.prod.yaml config --quiet
 
   frontend:
     runs-on: ubuntu-latest

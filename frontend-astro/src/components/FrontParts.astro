@@ -1,0 +1,20 @@
+---
+import FrontPartNotice from "./frontparts/FrontPartNotice.astro";
+import type { FrontPartNotice as Notice } from "../lib/frontparts";
+
+interface Props {
+  parts: Notice[];
+}
+
+const { parts } = Astro.props;
+// Only allowlisted components render. parseFrontParts already filters, and this switch keeps the rule visible here.
+const shown = parts.filter(part => part.component === "local.notice");
+---
+
+{shown.map(part => (
+  <FrontPartNotice
+    component={part.component}
+    title={part.title}
+    text={part.text}
+  />
+))}

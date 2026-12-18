@@ -1,0 +1,18 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+<p>Article: {{.Item.PostTitle}} <small>#{{.Item.PostID}}</small></p>
+<p>Author: {{.Item.AuthorName}}{{if .Item.UserID}}, <a href="/admin/users/{{.Item.UserID}}">account {{.Item.UserID}}</a>{{else}}, no account{{end}}</p>
+<p>Date (UTC): {{.Item.Date}}</p>
+<p>Status: {{if .Item.Published}}published{{else}}hidden{{end}}</p>
+<div class="ed-readonly">{{.Item.Text}}</div>
+<form method="post" action="/admin/comments/{{.Item.ID}}/toggle">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit">{{if .Item.Published}}Hide{{else}}Publish{{end}}</button>
+</form>
+<p><a href="/admin/comments/{{.Item.ID}}/delete">Delete comment</a></p>
+<p><a href="/admin/comments">Back to list</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

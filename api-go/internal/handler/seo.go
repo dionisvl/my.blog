@@ -3,16 +3,13 @@ package handler
 import (
 	"bytes"
 	"encoding/xml"
-	"errors"
 	"fmt"
 	"html"
-	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 	"time"
 
@@ -20,212 +17,128 @@ import (
 	"api-go/internal/repository"
 )
 
+const (
+	contentTypeText = "text/plain; charset=utf-8"
+	contentTypeXML  = "application/xml; charset=utf-8"
+)
+
+// SEOHandler generates robots.txt and the sitemap from the database and serves the site's own llms.txt, which is
+// deployment content kept outside the repository in seoDir.
 type SEOHandler struct {
-	seoDir   string
-	host     string
-	logger   *slog.Logger
-	articles repository.ArticleRepository
+	seoDir  string
+	host    string
+	logger  *slog.Logger
+	sitemap repository.SitemapRepository
 }
 
-// NewSEOHandler serves per-host SEO files for the canonical host only;
-// Traefik redirects every other host to it.
-func NewSEOHandler(seoDir, host string, logger *slog.Logger, articles repository.ArticleRepository) *SEOHandler {
-	return &SEOHandler{seoDir: seoDir, host: host, logger: logger, articles: articles}
+func NewSEOHandler(seoDir, host string, logger *slog.Logger, sitemap repository.SitemapRepository) *SEOHandler {
+	return &SEOHandler{seoDir: seoDir, host: host, logger: logger, sitemap: sitemap}
 }
 
-func (h *SEOHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	base := strings.TrimPrefix(r.URL.Path, "/")
-	ext := filepath.Ext(base)
-	fileType := strings.TrimSuffix(base, ext)
-	extNoDot := strings.TrimPrefix(ext, ".")
+// baseURL is the www mirror for a www request (it is self-referencing) and the main host for any other.
+func (h *SEOHandler) baseURL(r *http.Request) string {
+	if strings.EqualFold(strings.TrimSuffix(r.Host, "."), "www."+h.host) {
+		return "https://www." + h.host
+	}
+	return "https://" + h.host
+}
 
-	filename := fileType + "-" + h.host + "." + extNoDot
-	fullPath := filepath.Join(h.seoDir, filename)
+func (h *SEOHandler) Robots(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Content-Type", contentTypeText)
+	_, _ = fmt.Fprintf(w, "User-agent: *\nDisallow: /admin/\n\nSitemap: %s/sitemap.xml\n", h.baseURL(r))
+}
 
-	data, err := os.ReadFile(fullPath)
+func (h *SEOHandler) LLMs(w http.ResponseWriter, r *http.Request) {
+	path := filepath.Join(h.seoDir, "llms.txt")
+	data, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
 			http.NotFound(w, r)
 			return
 		}
-		h.logger.Error("seo file read failed", slog.String("path", fullPath), slog.String("error", err.Error()))
+		h.logger.Error("llms.txt read failed", slog.String("path", path), slog.String("error", err.Error()))
 		http.Error(w, "internal server error", http.StatusInternalServerError)
 		return
 	}
-
-	requestHost := strings.ToLower(strings.TrimSuffix(r.Host, "."))
-	serveHost := h.host
-	if requestHost == "www."+strings.ToLower(h.host) {
-		serveHost = "www." + h.host
+	if base := h.baseURL(r); base != "https://"+h.host {
+		data = bytes.ReplaceAll(data, []byte("https://"+h.host), []byte(base))
 	}
-
-	if fileType == "sitemap" && extNoDot == "xml" && h.articles != nil {
-		locales, queryErr := h.articles.FindPublishedSitemapLocales(r.Context())
-		if queryErr != nil {
-			h.logger.Error("dynamic sitemap query failed; serving static sitemap", slog.String("error", queryErr.Error()))
-		} else {
-			dynamic, mergeErr := addArticleLocalesToSitemap(data, h.host, locales)
-			if mergeErr != nil {
-				h.logger.Error("dynamic sitemap merge failed; serving static sitemap", slog.String("error", mergeErr.Error()))
-			} else {
-				data = dynamic
-			}
-		}
-	}
-
-	if serveHost != h.host {
-		data = bytes.ReplaceAll(data, []byte("https://"+h.host), []byte("https://"+serveHost))
-	}
-
-	contentType := "text/plain; charset=utf-8"
-	if extNoDot == "xml" {
-		contentType = "application/xml; charset=utf-8"
-	}
-	w.Header().Set("Content-Type", contentType)
-	if fileType == "sitemap" && extNoDot == "xml" {
-		w.Header().Set("Cache-Control", "public, max-age=300")
-	}
-	w.WriteHeader(http.StatusOK)
+	w.Header().Set("Content-Type", contentTypeText)
 	_, _ = w.Write(data)
 }
 
-func addArticleLocalesToSitemap(source []byte, host string, locales []model.PublishedSitemapLocale) ([]byte, error) {
-	if len(locales) == 0 {
-		return source, nil
-	}
-	if !validSitemapHost(host) {
-		return nil, fmt.Errorf("configured sitemap host is not a canonical hostname")
-	}
-
-	locs, err := sitemapLocs(source)
+func (h *SEOHandler) Sitemap(w http.ResponseWriter, r *http.Request) {
+	pages, err := h.sitemap.FindSitemap(r.Context())
 	if err != nil {
-		return nil, err
+		h.logger.Error("sitemap query failed", slog.String("error", err.Error()))
+		http.Error(w, "internal server error", http.StatusInternalServerError)
+		return
+	}
+	w.Header().Set("Content-Type", contentTypeXML)
+	w.Header().Set("Cache-Control", "public, max-age=300")
+	_, _ = w.Write(buildSitemap(h.baseURL(r), pages))
+}
+
+func buildSitemap(base string, s *model.Sitemap) []byte {
+	var b bytes.Buffer
+	b.WriteString(xml.Header)
+	b.WriteString(`<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">` + "\n")
+	page := func(path string, lastmod *time.Time, alternates string) {
+		fmt.Fprintf(&b, "  <url><loc>%s</loc>", escapeXML(base+path))
+		if lastmod != nil && !lastmod.IsZero() {
+			fmt.Fprintf(&b, "<lastmod>%s</lastmod>", lastmod.UTC().Format(time.RFC3339))
+		}
+		b.WriteString(alternates)
+		b.WriteString("</url>\n")
 	}
 
-	type article struct {
-		byLocale map[string]time.Time
+	page("/", nil, "")
+	page("/contacts", nil, "")
+	for _, slug := range s.Categories {
+		page("/category/"+url.PathEscape(slug), nil, "")
 	}
-	articles := make(map[string]*article)
-	for _, item := range locales {
-		if item.Slug == "" || strings.ContainsAny(item.Slug, "/\\?#") || !model.IsSupportedLocale(item.Locale) || item.PublishedAt.IsZero() {
+	for _, slug := range s.Tags {
+		page("/tag/"+url.PathEscape(slug), nil, "")
+	}
+	for _, post := range s.LegacyPosts {
+		page("/post/"+url.PathEscape(post.Slug), post.UpdatedAt, "")
+	}
+
+	// Modular articles: one entry per published locale, each linking all published siblings.
+	published := make(map[string]map[string]time.Time)
+	var slugs []string
+	for _, item := range s.Articles {
+		if item.Slug == "" || !model.IsSupportedLocale(item.Locale) || item.PublishedAt.IsZero() {
 			continue
 		}
-		entry := articles[item.Slug]
-		if entry == nil {
-			entry = &article{byLocale: make(map[string]time.Time)}
-			articles[item.Slug] = entry
+		if published[item.Slug] == nil {
+			published[item.Slug] = make(map[string]time.Time)
+			slugs = append(slugs, item.Slug)
 		}
-		entry.byLocale[item.Locale] = item.PublishedAt
+		published[item.Slug][item.Locale] = item.PublishedAt
 	}
-	if len(articles) == 0 {
-		return source, nil
-	}
-
-	start := bytes.Index(source, []byte("<urlset"))
-	if start < 0 {
-		return nil, fmt.Errorf("static sitemap has no urlset root")
-	}
-	openEndRelative := bytes.IndexByte(source[start:], '>')
-	if openEndRelative < 0 {
-		return nil, fmt.Errorf("static sitemap has an unterminated urlset root")
-	}
-	openEnd := start + openEndRelative
-	closeStart := bytes.LastIndex(source, []byte("</urlset>"))
-	if closeStart < openEnd {
-		return nil, fmt.Errorf("static sitemap has no closing urlset tag")
-	}
-
-	rootOpen := string(source[start : openEnd+1])
-	if !strings.Contains(rootOpen, "xmlns:xhtml=") {
-		rootOpen = strings.TrimSuffix(rootOpen, ">") + ` xmlns:xhtml="http://www.w3.org/1999/xhtml">`
-	}
-
-	slugs := make([]string, 0, len(articles))
-	for slug := range articles {
-		slugs = append(slugs, slug)
-	}
-	slices.Sort(slugs)
-
-	var additions bytes.Buffer
 	for _, slug := range slugs {
-		entry := articles[slug]
-		publishedLocales := make([]string, 0, len(entry.byLocale))
+		var locales []string
 		for _, locale := range []string{model.LocaleRU, model.LocaleEN} {
-			if _, ok := entry.byLocale[locale]; ok {
-				publishedLocales = append(publishedLocales, locale)
+			if _, ok := published[slug][locale]; ok {
+				locales = append(locales, locale)
 			}
 		}
-		for _, locale := range publishedLocales {
-			path := "/" + locale + "/post/" + url.PathEscape(slug)
-			loc := "https://" + host + path
-			if locs[loc] {
-				continue
-			}
-
-			fmt.Fprintf(&additions, "  <url><loc>%s</loc><lastmod>%s</lastmod>", escapeXML(loc), entry.byLocale[locale].UTC().Format(time.RFC3339))
-			for _, alternateLocale := range publishedLocales {
-				alternatePath := "/" + alternateLocale + "/post/" + url.PathEscape(slug)
-				alternateURL := "https://" + host + alternatePath
-				fmt.Fprintf(&additions, `<xhtml:link rel="alternate" hreflang="%s" href="%s"/>`, alternateLocale, html.EscapeString(alternateURL))
-			}
-			if len(publishedLocales) == 2 {
-				xDefault := "https://" + host + "/en/post/" + url.PathEscape(slug)
-				fmt.Fprintf(&additions, `<xhtml:link rel="alternate" hreflang="x-default" href="%s"/>`, html.EscapeString(xDefault))
-			}
-			additions.WriteString("</url>\n")
-			locs[loc] = true
+		articlePath := func(locale string) string { return "/" + locale + "/post/" + url.PathEscape(slug) }
+		var alternates strings.Builder
+		for _, locale := range locales {
+			fmt.Fprintf(&alternates, `<xhtml:link rel="alternate" hreflang="%s" href="%s"/>`, locale, html.EscapeString(base+articlePath(locale)))
+		}
+		if len(locales) == 2 {
+			fmt.Fprintf(&alternates, `<xhtml:link rel="alternate" hreflang="x-default" href="%s"/>`, html.EscapeString(base+articlePath(model.LocaleEN)))
+		}
+		for _, locale := range locales {
+			publishedAt := published[slug][locale]
+			page(articlePath(locale), &publishedAt, alternates.String())
 		}
 	}
-	if additions.Len() == 0 {
-		return source, nil
-	}
-
-	result := make([]byte, 0, len(source)+additions.Len()+64)
-	result = append(result, source[:start]...)
-	result = append(result, rootOpen...)
-	result = append(result, source[openEnd+1:closeStart]...)
-	result = append(result, additions.Bytes()...)
-	result = append(result, source[closeStart:]...)
-	return result, nil
-}
-
-func validSitemapHost(host string) bool {
-	if host == "" || strings.HasPrefix(strings.ToLower(host), "www.") || strings.ContainsAny(host, " \t\r\n") {
-		return false
-	}
-	parsed, err := url.Parse("https://" + host)
-	return err == nil && parsed.Host == host && parsed.Path == "" && parsed.RawQuery == "" && parsed.Fragment == ""
-}
-
-func sitemapLocs(source []byte) (map[string]bool, error) {
-	decoder := xml.NewDecoder(bytes.NewReader(source))
-	stack := make([]string, 0, 8)
-	locs := make(map[string]bool)
-	for {
-		token, err := decoder.Token()
-		if err != nil {
-			if errors.Is(err, io.EOF) {
-				return locs, nil
-			}
-			return nil, fmt.Errorf("parse static sitemap: %w", err)
-		}
-		switch element := token.(type) {
-		case xml.StartElement:
-			if element.Name.Local == "loc" && len(stack) > 0 && stack[len(stack)-1] == "url" {
-				var loc string
-				if err := decoder.DecodeElement(&loc, &element); err != nil {
-					return nil, fmt.Errorf("read static sitemap URL: %w", err)
-				}
-				locs[strings.TrimSpace(loc)] = true
-				continue
-			}
-			stack = append(stack, element.Name.Local)
-		case xml.EndElement:
-			if len(stack) > 0 {
-				stack = stack[:len(stack)-1]
-			}
-		}
-	}
+	b.WriteString("</urlset>\n")
+	return b.Bytes()
 }
 
 func escapeXML(value string) string {

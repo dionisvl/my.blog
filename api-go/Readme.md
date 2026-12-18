@@ -1,95 +1,56 @@
 # api-go
 
-Go JSON API behind the public site. Astro calls it over the internal Docker network; Traefik
-also exposes it on its own host (`API_GO_HOST`) and routes `/storage/*`, `/sitemap.xml`,
-`/robots.txt` and `/llms.txt` of the main host to it.
+Go backend of the blog: two binaries from one module.
 
-It shares the PostgreSQL database with the Symfony admin and mostly reads. It writes only
-comments, likes and `posts.views_count`.
+- `cmd/api` — JSON API for the Astro site, `/storage/*`, `/sitemap.xml`, `/robots.txt`, `/llms.txt`.
+  It applies pending database migrations at start.
+- `cmd/admin` — the admin panel under `/admin`.
 
 ## Stack
 
-- **Routing**: chi v5
-- **Database**: PostgreSQL 18, bun ORM with `pgdriver`
-- **Logging**: `log/slog` (text in dev, JSON in prod)
-- **Config**: viper (`config.yaml` + env vars)
-- **Tests**: testify + testcontainers-go (real PostgreSQL)
+chi, bun with `pgdriver` (PostgreSQL 18), goose migrations, `log/slog`, viper config,
+testify and testcontainers-go.
 
-## Endpoints
+## Database
 
-No auth:
+Migrations live in `migrations/` and are embedded in the API binary. They contain the schema only; content such as
+legal documents is data and lives in the database and its backups.
 
-| Method | Path           | Description                                                                         |
-| ------ | -------------- | ----------------------------------------------------------------------------------- |
-| GET    | `/api/health`  | Health check.                                                                       |
-| GET    | `/sitemap.xml` | `sitemap-{MAIN_HOST}.xml` from `SEO_DIR`, extended with published article locales.  |
-| GET    | `/robots.txt`  | `robots-{MAIN_HOST}.txt` from `SEO_DIR`.                                            |
-| GET    | `/llms.txt`    | `llms-{MAIN_HOST}.txt` from `SEO_DIR`.                                              |
-| GET    | `/storage/*`   | Uploaded media from `STORAGE_DIR`, no directory listing.                            |
+## SEO
 
-`X-API-Key` header required:
+The sitemap is generated from the database on each request: home, contacts, categories and tags with public posts,
+legacy posts, and every published locale of a modular article with hreflang. `robots.txt` is generated too. Both are
+self-referencing on the `www.` mirror. `llms.txt` is site content: put it into `SEO_DIR` (outside Git); without it the
+route answers 404.
 
-| Method | Path                               | Description                                                                                                  |
-| ------ | ---------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| GET    | `/api/`                            | Posts (10 per page, `?page=N`), categories, 3 featured and 4 recent posts.                                   |
-| GET    | `/api/post/{slug}`                 | Post with approved comments, tags, category, author, related posts and a random aphorism. Counts one view per 24 h (cookie `viewedPostToday{id}`). |
-| GET    | `/api/post/{slug}/resolve`         | Routing data of a modular article: its published locales.                                                    |
-| GET    | `/api/post/{slug}/locale/{locale}` | Content of one published locale (`ru` or `en`).                                                              |
-| GET    | `/api/search?q=`                   | Case-insensitive match in title, description and content. Up to 20 results.                                  |
-| GET    | `/api/tag/{slug}`                  | Posts by tag, 10 per page.                                                                                   |
-| GET    | `/api/category/{slug}`             | Posts by category, 10 per page.                                                                              |
-| GET    | `/api/contacts`                    | Static contact info.                                                                                         |
-| GET    | `/api/legal/{slug}`                | Legal document (e.g. `privacy`) in `?lang=ru\|en` (default `en`): Markdown body, version, update time. 404 if absent. |
-| POST   | `/api/comment`                     | New comment, pending moderation: `{message, post_id, countMe, honeypot}`.                                    |
-| POST   | `/api/postlike/{postId}`           | Toggles a like per client IP, no cookies. Stores only HMAC-SHA256(`LIKE_HASH_SECRET`, IP), erased after 24 h. |
+## Media
 
-List endpoints accept `?lang=ru|en` (default `en`) to pick the locale of article cards.
-Anti-bot check on the comment form: `countMe >= 3` and an empty `honeypot`.
+The admin re-encodes covers to WebP and keeps originals privately (local disk or S3). Build and test with the
+`nodynamic` tag, which keeps the image codecs statically linked:
+
+```bash
+CGO_ENABLED=0 go build -tags nodynamic ./cmd/admin
+```
 
 ## Configuration
 
-`config.yaml` holds the defaults; environment variables override them.
+`config.yaml` holds the defaults; environment variables override them. See `.env.example` and `internal/config`.
 
-| Env var                | Description                                                  |
-| ---------------------- | ------------------------------------------------------------ |
-| `DATABASE_URL`         | PostgreSQL DSN                                               |
-| `API_KEY`              | Secret for the `X-API-Key` header (required)                 |
-| `MAIN_HOST`            | Public host; selects the SEO files (required)                |
-| `CONTACT_EMAIL`        | Public contact address (default `info@<MAIN_HOST>`)          |
-| `LIKE_HASH_SECRET`     | HMAC key for like IP hashes (required when `APP_ENV=prod`; random per process otherwise) |
-| `APP_ENV`              | `dev` or `prod`                                              |
-| `CORS_ALLOWED_ORIGINS` | Comma-separated origins; CORS is off when empty              |
-| `TRUSTED_PROXIES`      | Comma-separated CIDRs trusted for `X-Forwarded-For` (default: loopback and private ranges) |
-| `SEO_DIR`              | Directory with SEO files (default `/seo`)                    |
-| `STORAGE_DIR`          | Directory with uploads (default `/storage`)                  |
-| `MEDIA_BASE_URL`       | Public prefix of media URLs (default `/storage`)             |
-
-## Running
+## Running and tests
 
 ```bash
-make up                      # from the repo root: starts api-go with the rest of the stack
-make test-go                 # from the repo root: all Go tests; needs Docker for testcontainers
-go test ./internal/handler/  # a single package
+make up        # from the repo root: the whole stack
+make test-go   # all Go tests; needs Docker for testcontainers
 ```
 
 ## Project structure
 
 ```
-cmd/api/main.go     entry point, wiring, graceful shutdown
+cmd/api, cmd/admin   entry points
+migrations/          goose SQL migrations (embedded)
 internal/
-  config/           viper config
-  model/            bun models
-  repository/       interfaces + implementations, integration tests
-    testhelper/     testcontainers PostgreSQL helper
-  handler/          HTTP handlers and response helpers
-  middleware/       API key auth, slog request logging, panic recovery
-  server/           chi router
+  admin/             admin handlers, templates, assets
+  article/           modular article service (drafts, publishing, slugs, sanitizing)
+  media/             image pipeline and storage drivers
+  config/ model/ repository/ handler/ middleware/ server/
 ```
-
-## Notes
-
-- `posts.status = false` means published, `true` means draft. Only published posts are served.
-- `comments.status = 0` means pending, `1` means approved. Only approved comments are returned.
-- A modular article is public once at least one of its locales is published.
-- `posts.image` holds a file name, served as `{MEDIA_BASE_URL}/uploads/{filename}`;
-  the fallback is `{MEDIA_BASE_URL}/blog_images/no-image.png`.

@@ -6,3 +6,8 @@ bin/
 Dockerfile
 Makefile
 Readme.md
+# Test binaries left by local or isolated verification runs must never enter an image build.
+**/*.test
+# Generated or installed admin files: the admin target builds them itself.
+internal/admin/node_modules/
+internal/admin/assets/vendor/

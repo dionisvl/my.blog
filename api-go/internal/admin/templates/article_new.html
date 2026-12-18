@@ -1,0 +1,22 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>New article</h1>
+<p>New articles are hidden until at least one translation is published.</p>
+{{if .Message}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Path}}: {{.Message}}</p>{{end}}
+<form method="post" action="/admin/articles">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="new-locale">First translation language</label>
+<select id="new-locale" name="primary_locale">
+{{$selected := .PrimaryLocale}}{{range .Languages}}<option value="{{.Code}}"{{if eq $selected .Code}} selected{{end}}>{{.Name}}</option>{{end}}
+</select>
+</div>
+<div class="form-group">
+<label for="new-title">Working title</label>
+<input id="new-title" name="title" value="{{.WorkingTitle}}" required maxlength="255">
+</div>
+<button type="submit">Create draft article</button>
+</form>
+</main>{{end}}
+{{define "foot"}}{{end}}

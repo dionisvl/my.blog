@@ -1,0 +1,27 @@
+{{define "head"}}<link rel="stylesheet" href="/admin/assets/vendor/dataTables.dataTables.min.css">
+{{end}}
+{{define "content"}}<main>
+<div class="actions"><a class="button outline" href="/admin/users/new">New user</a></div>
+<h1>Users</h1>
+{{if .Message}}<p class="ok" role="status">{{.Message}}</p>{{end}}
+<div class="table-wrap">
+<table id="users" class="display" data-datatable>
+<thead><tr><th>ID</th><th>Name</th><th>E-mail</th><th>Administrator</th><th>Status</th><th>Articles</th><th data-orderable="false">Details</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td data-label="ID">{{.ID}}</td>
+<td data-label="Name">{{.Name}}</td>
+<td data-label="E-mail">{{.Email}}</td>
+<td data-label="Administrator">{{if .IsAdmin}}yes{{else}}no{{end}}</td>
+<td data-label="Status">{{.Status}}</td>
+<td data-label="Articles">{{.Posts}}</td>
+<td data-label="Details"><a href="/admin/users/{{.ID}}">open</a></td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+</main>{{end}}
+{{define "foot"}}<script src="/admin/assets/vendor/jquery.min.js"></script>
+<script src="/admin/assets/vendor/datatables.net.min.js"></script>
+<script src="/admin/assets/vendor/dataTables.dataTables.min.js"></script>
+<script src="/admin/assets/app.js"></script>{{end}}

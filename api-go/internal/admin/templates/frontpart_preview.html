@@ -1,0 +1,16 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+<p class="hint">{{.Scope}}</p>
+<p>State: {{.Row.State}}.</p>
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+{{if .WouldShow}}<p role="alert" data-variant="success">The following fragment will appear on the site:</p>
+{{range .Projection}}<article class="card">
+<p class="hint">Component: {{.Component}}</p>
+<h2>{{.Title}}</h2>
+<p>{{.Text}}</p>
+</article>
+{{end}}{{else}}<p class="hint">The fragment is not displayed: it is disabled or not ready.</p>{{end}}
+<p><a href="/admin/frontparts/{{.Row.ID}}">Back to entry</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

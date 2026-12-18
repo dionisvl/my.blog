@@ -1,0 +1,71 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+{{if .ID}}<h1>Legacy article: {{.Title}}</h1>{{else}}<h1>New legacy article</h1>{{end}}
+{{if .ID}}<p>{{range .Translations}}<a href="{{.URL}}">{{.Label}}</a>{{else}}Set the original language to add translations.{{end}}</p>{{end}}
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Path}}: {{.Message}}</p>{{end}}
+
+<form method="post" action="{{if .ID}}/admin/posts/{{.ID}}{{else}}/admin/posts{{end}}" enctype="multipart/form-data">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group">
+<label for="p-title">Title</label>
+<input id="p-title" name="title" value="{{.Title}}" required maxlength="255">
+</div>
+{{if .ID}}
+<div class="form-group">
+<span class="ed-label">Slug</span>
+{{if .SlugEdit}}
+<input id="p-slug" name="slug" value="{{.Slug}}" required maxlength="255" autocomplete="off">
+{{else}}
+<code>{{.Slug}}</code> <a class="button" href="?slug=edit">Edit</a>
+{{end}}
+</div>
+{{end}}
+<div class="form-group">
+<label for="p-created">Created at (UTC)</label>
+<input id="p-created" type="datetime-local" name="created_at" value="{{.CreatedAt}}">
+</div>
+<div class="form-group">
+<label for="p-author">Author</label>
+<select id="p-author" name="author_id" required>{{range .Authors}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+</div>
+<div class="form-group">
+<label for="p-category">Category</label>
+<select id="p-category" name="category_id"><option value="">No category</option>{{range .Categories}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select>
+</div>
+<fieldset class="ed-list">
+<legend>Tags</legend>
+{{range .Tags}}<label class="checkbox"><input type="checkbox" name="tag_id" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Label}}</label>{{end}}
+</fieldset>
+<div class="form-group">
+<label for="p-orig">Original language</label>
+<select id="p-orig" name="original_locale">
+<option value="">Unspecified</option>
+<option value="ru"{{if eq .OriginalLocale "ru"}} selected{{end}}>RU</option>
+<option value="en"{{if eq .OriginalLocale "en"}} selected{{end}}>EN</option>
+</select>
+</div>
+<label class="checkbox"><input type="checkbox" name="hidden" value="1"{{if .Hidden}} checked{{end}}> Hide from the site</label>
+<label class="checkbox"><input type="checkbox" name="featured" value="1"{{if .Featured}} checked{{end}}> Featured</label>
+<div class="form-group">
+<label for="p-desc">Summary</label>
+<textarea id="p-desc" name="description" rows="3">
+{{.Description}}</textarea>
+</div>
+<div class="form-group">
+<label for="p-content">Article body: raw HTML, without a visual editor</label>
+<textarea id="p-content" name="content" rows="24" spellcheck="false">
+{{.Content}}</textarea>
+</div>
+<section class="card" aria-labelledby="cover-h">
+<h2 id="cover-h">Cover</h2>
+<p>{{if .Cover}}File: <a href="{{.CoverURL}}">{{.Cover}}</a>{{else}}No cover.{{end}}</p>
+<label class="ed-label" for="p-cover">JPEG, PNG, GIF or WebP up to 5 MB, no animation</label>
+<input id="p-cover" type="file" name="cover" accept="image/jpeg,image/png,image/gif,image/webp">
+{{if .Cover}}<label class="checkbox"><input type="checkbox" name="remove_cover" value="1"> Remove cover</label>{{end}}
+</section>
+<button type="submit">{{if .ID}}Save{{else}}Create article{{end}}</button>
+</form>
+{{if .ID}}<p><a href="/admin/posts/{{.ID}}/delete">Delete article</a></p>{{end}}
+</main>{{end}}
+{{define "foot"}}{{end}}

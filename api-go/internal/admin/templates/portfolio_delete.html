@@ -1,0 +1,12 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Title}}</h1>
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Message}}</p>{{end}}
+<p>Entry “{{.Name}}” will be deleted. The public cover is removed only if no other entry uses it. Its private original is kept. This cannot be undone.</p>
+<form method="post" action="/admin/portfolios/{{.ID}}/delete">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="outline" data-variant="danger">Delete permanently</button>
+</form>
+<p><a href="/admin/portfolios/{{.ID}}">Cancel</a></p>
+</main>{{end}}
+{{define "foot"}}{{end}}

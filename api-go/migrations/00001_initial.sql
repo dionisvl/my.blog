@@ -1,0 +1,203 @@
+-- +goose Up
+-- Clean-install schema for PostgreSQL 18. Names, types, defaults and sequences follow
+-- testdata/prod_baseline.sql; the exception is comments.user_id, which is nullable.
+
+CREATE SEQUENCE public.users_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.users (
+    id bigint DEFAULT nextval('public.users_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    name character varying(255) NOT NULL,
+    email character varying(255) NOT NULL,
+    password character varying(255),
+    is_admin boolean NOT NULL,
+    status integer DEFAULT 0 NOT NULL,
+    remember_token character varying(100),
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    avatar character varying(255),
+    email_verified_at timestamp with time zone
+);
+
+CREATE SEQUENCE public.categories_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.categories (
+    id bigint DEFAULT nextval('public.categories_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    title character varying(255) NOT NULL,
+    slug character varying(255) NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    detail_text text,
+    preview_text text
+);
+
+CREATE SEQUENCE public.tags_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.tags (
+    id bigint DEFAULT nextval('public.tags_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    title character varying(255) NOT NULL,
+    slug character varying(255) NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE SEQUENCE public.posts_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.posts (
+    id bigint DEFAULT nextval('public.posts_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    title character varying(255) NOT NULL,
+    slug character varying(255) NOT NULL,
+    content text NOT NULL,
+    category_id integer,
+    user_id integer,
+    status boolean NOT NULL,
+    views integer DEFAULT 0 NOT NULL,
+    is_featured boolean NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone,
+    image character varying(255),
+    description text,
+    views_count integer DEFAULT 0 NOT NULL,
+    route_mode VARCHAR(20) NOT NULL DEFAULT 'legacy_canonical',
+    original_locale VARCHAR(5) DEFAULT NULL,
+    primary_locale VARCHAR(5) DEFAULT NULL,
+    CONSTRAINT chk_posts_route_mode CHECK (route_mode IN ('legacy_canonical', 'neutral')),
+    CONSTRAINT chk_posts_original_locale CHECK (original_locale IS NULL OR original_locale IN ('ru', 'en')),
+    CONSTRAINT chk_posts_primary_locale CHECK (primary_locale IS NULL OR primary_locale IN ('ru', 'en')),
+    CONSTRAINT chk_posts_neutral_has_primary_locale CHECK (route_mode <> 'neutral' OR primary_locale IS NOT NULL)
+);
+
+-- Slug uniqueness applies to modular anchors only; legacy posts may share a slug.
+CREATE UNIQUE INDEX uniq_posts_neutral_slug ON posts (slug) WHERE route_mode = 'neutral';
+
+-- posts.status = FALSE means published, so a modular anchor must be inserted with status = TRUE.
+-- +goose StatementBegin
+CREATE FUNCTION posts_neutral_insert_must_be_draft() RETURNS trigger AS $$
+BEGIN
+    IF NEW.route_mode = 'neutral' AND NEW.status = FALSE THEN
+        RAISE EXCEPTION 'modular (neutral) post anchors must be inserted with status = true (draft)'
+            USING ERRCODE = 'check_violation';
+    END IF;
+    RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+-- +goose StatementEnd
+
+CREATE TRIGGER trg_posts_neutral_insert_must_be_draft
+    BEFORE INSERT ON posts
+    FOR EACH ROW EXECUTE FUNCTION posts_neutral_insert_must_be_draft();
+
+CREATE SEQUENCE public.post_tags_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.post_tags (
+    id bigint DEFAULT nextval('public.post_tags_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    post_id integer NOT NULL,
+    tag_id integer NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE SEQUENCE public.posts_likes_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+CREATE TABLE public.posts_likes (
+    id bigint DEFAULT nextval('public.posts_likes_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    post_id integer NOT NULL,
+    ip character varying(255),
+    device_memory integer,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE SEQUENCE public.comments_id_seq START WITH 1 INCREMENT BY 1 NO MINVALUE NO MAXVALUE CACHE 1;
+
+-- user_id is nullable: anonymous comments are stored with NULL.
+CREATE TABLE public.comments (
+    id bigint DEFAULT nextval('public.comments_id_seq'::regclass) NOT NULL PRIMARY KEY,
+    author_name text,
+    text text NOT NULL,
+    user_id integer,
+    post_id integer NOT NULL,
+    status integer DEFAULT 0 NOT NULL,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE TABLE public.aphorism (
+    id bigint GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    detail_text_ru varchar(255) NOT NULL,
+    detail_text_en TEXT,
+    source_en TEXT,
+    created_at timestamp with time zone,
+    updated_at timestamp with time zone
+);
+
+CREATE TABLE post_locales (
+    post_id BIGINT NOT NULL,
+    locale VARCHAR(5) NOT NULL,
+    schema_version SMALLINT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    summary TEXT NOT NULL,
+    meta_title VARCHAR(255) DEFAULT NULL,
+    meta_description VARCHAR(500) DEFAULT NULL,
+    search_text TEXT NOT NULL DEFAULT '',
+    document JSONB NOT NULL,
+    published_at TIMESTAMP WITH TIME ZONE DEFAULT NULL,
+    created_by BIGINT DEFAULT NULL,
+    created_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    updated_at TIMESTAMP WITH TIME ZONE NOT NULL DEFAULT now(),
+    CONSTRAINT pk_post_locales PRIMARY KEY (post_id, locale),
+    CONSTRAINT fk_post_locales_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE,
+    CONSTRAINT chk_post_locales_locale CHECK (locale IN ('ru', 'en')),
+    CONSTRAINT chk_post_locales_schema_version CHECK (schema_version >= 1),
+    CONSTRAINT chk_post_locales_document_object CHECK (jsonb_typeof(document) = 'object'),
+    CONSTRAINT chk_post_locales_document_locale CHECK (document ->> 'locale' = locale)
+);
+
+CREATE TABLE legal_documents (
+    slug VARCHAR(64) NOT NULL,
+    locale VARCHAR(8) NOT NULL,
+    title VARCHAR(300) NOT NULL,
+    body_md TEXT NOT NULL,
+    version INT DEFAULT 1 NOT NULL,
+    updated_at TIMESTAMP(0) WITH TIME ZONE DEFAULT CURRENT_TIMESTAMP NOT NULL,
+    PRIMARY KEY (slug, locale)
+);
+
+CREATE TABLE portfolios (
+    id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    slug VARCHAR(255) NOT NULL,
+    content TEXT DEFAULT NULL,
+    image VARCHAR(255) DEFAULT NULL,
+    description TEXT DEFAULT NULL,
+    category_id INTEGER DEFAULT NULL,
+    user_id INTEGER DEFAULT NULL,
+    status INTEGER DEFAULT 0 NOT NULL,
+    views INTEGER DEFAULT 0 NOT NULL,
+    is_featured INTEGER DEFAULT 0 NOT NULL,
+    created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+    CONSTRAINT fk_portfolios_user FOREIGN KEY (user_id) REFERENCES users (id)
+);
+
+CREATE TABLE front_parts (
+    id INTEGER GENERATED BY DEFAULT AS IDENTITY PRIMARY KEY,
+    title VARCHAR(255) NOT NULL,
+    slug VARCHAR(255) NOT NULL,
+    status VARCHAR(1) DEFAULT '1' NOT NULL,
+    type VARCHAR(255) DEFAULT NULL,
+    category_name VARCHAR(255) DEFAULT NULL,
+    url VARCHAR(255) DEFAULT NULL,
+    detail_text TEXT DEFAULT NULL,
+    preview_text TEXT DEFAULT NULL,
+    created_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL,
+    updated_at TIMESTAMP(0) WITHOUT TIME ZONE NOT NULL
+);
+
+-- +goose Down
+-- +goose StatementBegin
+DO $$
+BEGIN
+    RAISE EXCEPTION 'goose down is refused for 00001_initial: this schema is not reversible; restore from backup';
+END
+$$;
+-- +goose StatementEnd

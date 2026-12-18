@@ -1,0 +1,25 @@
+{{define "head"}}<link rel="stylesheet" href="/admin/assets/vendor/dataTables.dataTables.min.css">
+{{end}}
+{{define "content"}}<main>
+<h1>{{.Heading}}</h1>
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+<p><a href="{{.Path}}/new">{{if .Text}}New category{{else}}New tag{{end}}</a></p>
+<div class="table-wrap">
+<table id="taxonomy" class="display" data-datatable>
+<thead><tr><th>ID</th><th>Name</th><th>Slug</th><th>Articles</th><th data-orderable="false">Details</th></tr></thead>
+<tbody>
+{{range .Rows}}<tr>
+<td data-label="ID">{{.ID}}</td>
+<td data-label="Name">{{.Title}}</td>
+<td data-label="Slug">{{.Slug}}</td>
+<td data-label="Articles">{{.Posts}}</td>
+<td data-label="Details"><a href="{{$.Path}}/{{.ID}}">open</a></td>
+</tr>
+{{end}}</tbody>
+</table>
+</div>
+</main>{{end}}
+{{define "foot"}}<script src="/admin/assets/vendor/jquery.min.js"></script>
+<script src="/admin/assets/vendor/datatables.net.min.js"></script>
+<script src="/admin/assets/vendor/dataTables.dataTables.min.js"></script>
+<script src="/admin/assets/app.js"></script>{{end}}

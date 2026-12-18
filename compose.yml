@@ -29,62 +29,28 @@ services:
     networks:
       - app-network
 
-  symfony:
-    env_file:
-      - path: ./.env
-        required: true
-    environment:
-      PHP_IDE_CONFIG: serverName=${MAIN_HOST}
-      DATABASE_URL: "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?serverVersion=${IMAGE_POSTGRES_VERSION}&charset=utf8"
-      SERVER_NAME: ":80"
-      MAX_REQUESTS: "500"
-      GOMEMLIMIT: "512MiB"
-    expose:
-      - "80"
-      - "443"
-      - "443/udp"
-    volumes:
-      - ./api-symfony/public/storage:/app/public/storage:rw
-      - ./api-symfony/Caddyfile:/etc/caddy/Caddyfile:ro
-      - ./api-symfony/.env:/app/.env:ro
-    command: sh -c "php bin/console cache:warmup --no-interaction && frankenphp run --config /etc/caddy/Caddyfile"
-    # Traefik routing for Symfony is defined per-environment in the override files
-    # (compose.override.dev.yaml / compose.override.prod.yaml) so routes never clash.
-    networks:
-      - app-network
-    restart: unless-stopped
-    depends_on:
-      - postgres
-    healthcheck:
-      test: [ "CMD-SHELL", "php -r 'exit(file_get_contents(\"http://127.0.0.1/health\") === \"OK\" ? 0 : 1);'" ]
-      interval: 5s
-      timeout: 3s
-      retries: 6
-      start_period: 30s
-    logging:
-      driver: "json-file"
-      options:
-        max-size: "10m"
-        max-file: "3"
-
   api-go:
     build:
       context: ./api-go
       dockerfile: ./Dockerfile
+      target: api
       args:
         GO_VERSION: ${IMAGE_GO_VERSION:?set IMAGE_GO_VERSION in .env}
-    env_file:
-      - path: ./.env
-        required: true
+    # No broad env_file here: the root .env holds S3 credentials the reader must not see. The API's own secrets come
+    # from api-go/.env (dev) or api-go/.env.production (prod), set in the override files.
     environment:
       DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
       API_KEY: "${GO_API_KEY}"
       APP_ENV: "${APP_ENV}"
+      MAIN_HOST: "${MAIN_HOST}"
+      # Public storage is read-only here. Private originals are never mounted into the public API.
+      STORAGE_DIR: /srv/storage/public
     expose:
       - "8081"
     volumes:
-      - ./api-symfony/public/seo:/seo:ro
-      - ./api-symfony/public/storage:/storage:ro
+      - ./data/storage/public:/srv/storage/public:ro
+      # Site-specific files such as llms.txt; kept outside Git. A missing file is a 404.
+      - ./data/seo:/seo:ro
     networks:
       - app-network
     restart: unless-stopped
@@ -92,7 +58,49 @@ services:
       postgres:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "wget", "--spider", "-q", "http://127.0.0.1:8081/api/health"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Host: ${MAIN_HOST}", "http://127.0.0.1:8081/api/health"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Administrator sign-in and article editing. Routed by Traefik only under /admin (see the override files).
+  admin:
+    build:
+      context: ./api-go
+      dockerfile: ./Dockerfile
+      target: admin
+      args:
+        GO_VERSION: ${IMAGE_GO_VERSION:?set IMAGE_GO_VERSION in .env}
+        NODE_VERSION: ${IMAGE_NODE_VERSION:?set IMAGE_NODE_VERSION in .env}
+    # MEDIA_DRIVER, MEDIA_BASE_URL, ADMIN_ORIGINS and the S3 settings are set per environment in the override files.
+    # S3 credentials exist only in the prod override; dev runs the local driver and needs none.
+    mem_limit: 768m
+    environment:
+      DATABASE_URL: "postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable"
+      ADMIN_LISTEN: "0.0.0.0:8082"
+      MEDIA_LOCAL_PUBLIC_DIR: /srv/storage/public
+      MEDIA_LOCAL_PRIVATE_DIR: /srv/storage/private
+    expose:
+      - "8082"
+    volumes:
+      # Writable: local fallback uploads go to the public area and originals to the private area, which nothing else mounts.
+      - ./data/storage/public:/srv/storage/public:rw
+      - ./data/storage/private:/srv/storage/private:rw
+    networks:
+      - app-network
+    restart: unless-stopped
+    depends_on:
+      # The API applies migrations at start, so the admin starts on a current schema.
+      api-go:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "--header", "Host: ${MAIN_HOST}", "http://127.0.0.1:8082/admin/login"]
       interval: 10s
       timeout: 3s
       retries: 5
@@ -119,9 +127,13 @@ services:
   postgres:
     restart: unless-stopped
     image: postgres:${IMAGE_POSTGRES_VERSION:?set IMAGE_POSTGRES_VERSION in .env}-alpine
+    # Only the variables PostgreSQL needs. .env.local is optional and is read for this container alone; compose
+    # interpolation (${...} in this file) reads .env, not .env.local.
+    environment:
+      POSTGRES_USER: "${POSTGRES_USER}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD}"
+      POSTGRES_DB: "${POSTGRES_DB}"
     env_file:
-      - path: ./.env
-        required: true
       - path: ./.env.local
         required: false
     volumes:

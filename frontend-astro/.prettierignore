@@ -12,7 +12,7 @@
 !.prettierrc
 !eslint.config.js
 !README.md
-# Vendored contract copy must stay byte-identical with api-go and api-symfony
+# Vendored contract copy; keep it in step with contracts/article-blocks/v1 at the repository root
 /src/contracts
 # Vendored third-party assets
 /public/vendor

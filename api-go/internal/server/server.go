@@ -26,6 +26,8 @@ func NewRouter(
 	postLikeRepo repository.PostLikeRepository,
 	articleRepo repository.ArticleRepository,
 	legalDocumentRepo repository.LegalDocumentRepository,
+	frontPartRepo repository.FrontPartRepository,
+	sitemapRepo repository.SitemapRepository,
 ) *chi.Mux {
 	r := chi.NewRouter()
 
@@ -59,15 +61,16 @@ func NewRouter(
 	categoryHandler := handler.NewCategoryHandler(postRepo, categoryRepo, logger)
 	contactsHandler := handler.NewContactsHandler(cfg.App.MainHost, cfg.App.ContactEmail)
 	legalDocumentHandler := handler.NewLegalDocumentHandler(legalDocumentRepo, logger)
+	frontPartHandler := handler.NewFrontPartHandler(frontPartRepo, logger)
 	commentHandler := handler.NewCommentHandler(commentRepo, logger)
 	postLikeHandler := handler.NewPostLikeHandler(postLikeRepo, []byte(cfg.Auth.LikeHashSecret), logger)
-	seoHandler := handler.NewSEOHandler(cfg.Files.SeoDir, cfg.App.MainHost, logger, articleRepo)
+	seoHandler := handler.NewSEOHandler(cfg.Files.SeoDir, cfg.App.MainHost, logger, sitemapRepo)
 	model.MediaBaseURL = cfg.Files.MediaBaseURL
 	storageHandler := handler.NewStorageHandler(cfg.Files.StorageDir)
 
-	r.Get("/sitemap.xml", seoHandler.ServeHTTP)
-	r.Get("/robots.txt", seoHandler.ServeHTTP)
-	r.Get("/llms.txt", seoHandler.ServeHTTP)
+	r.Get("/sitemap.xml", seoHandler.Sitemap)
+	r.Get("/robots.txt", seoHandler.Robots)
+	r.Get("/llms.txt", seoHandler.LLMs)
 	r.Handle("/storage/*", storageHandler)
 
 	r.Route("/api", func(r chi.Router) {
@@ -86,6 +89,7 @@ func NewRouter(
 			r.Get("/category/{slug}", categoryHandler.ServeHTTP)
 			r.Get("/contacts", contactsHandler.ServeHTTP)
 			r.Get("/legal/{slug}", legalDocumentHandler.ServeHTTP)
+			r.Get("/front-parts", frontPartHandler.ServeHTTP)
 			r.Post("/comment", commentHandler.ServeHTTP)
 			r.Post("/postlike/{postId}", postLikeHandler.ServeHTTP)
 		})

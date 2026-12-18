@@ -69,10 +69,10 @@ func (h *HomeHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 
 	RespondJSON(w, http.StatusOK, homeResponse{
-		Posts:         posts,
-		FeaturedPosts: featured,
-		RecentPosts:   recent,
-		Categories:    categories,
+		Posts:         EmptyIfNil(posts),
+		FeaturedPosts: EmptyIfNil(featured),
+		RecentPosts:   EmptyIfNil(recent),
+		Categories:    EmptyIfNil(categories),
 		Pagination:    BuildPagination(page, perPage, total),
 	})
 }

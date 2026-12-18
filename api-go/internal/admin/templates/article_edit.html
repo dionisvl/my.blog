@@ -1,0 +1,125 @@
+{{define "head"}}{{end}}
+{{define "content"}}<main>
+<h1>{{.Slug}}</h1>
+<nav class="tabs" aria-label="Languages">
+{{$id := .ID}}{{$locale := .Locale}}{{range .Languages}}
+<a class="ed-tab" href="/admin/articles/{{$id}}/{{.Code}}"{{if eq $locale .Code}} aria-current="page"{{end}}>{{.Name}}</a>{{end}}
+</nav>
+<p>Version {{.LocaleLabel}}: <strong>{{if not .Exists}}not saved yet{{else if .Published}}published{{else}}draft{{end}}</strong>
+<span id="ed-status" role="status" aria-live="polite"></span></p>
+
+{{if .Message}}<p role="alert" data-variant="success">{{.Message}}</p>{{end}}
+{{range .Issues}}<p role="alert" data-variant="danger">{{.Path}}: {{.Message}}</p>{{end}}
+{{range .Warnings}}<p role="alert" data-variant="warning" role="status">{{.}}</p>{{end}}
+{{if not .Editable}}<p role="alert" data-variant="danger">Unsupported schema version. Editing and saving are disabled.</p>{{end}}
+
+{{if .Legacy}}
+<p>Original: <a href="/admin/posts/{{.ID}}/edit">legacy article</a></p>
+{{else}}
+<section class="card" aria-labelledby="slug-h">
+<h2 id="slug-h">Article slug</h2>
+{{if .SlugEdit}}
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/slug" data-transition>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<label class="ed-label" for="slug-input">Slug: Latin letters, digits and hyphens</label>
+<input id="slug-input" name="slug" value="{{.Slug}}" required maxlength="255" autocomplete="off">
+<button type="submit" disabled>Save slug</button>
+</form>
+{{else}}
+<p><code>{{.Slug}}</code> <a class="button" href="?slug=edit">Edit</a></p>
+{{end}}
+</section>
+{{end}}
+
+{{if not .Legacy}}
+<section class="card" aria-labelledby="cover-h">
+<h2 id="cover-h">Article cover</h2>
+<p>{{if .Cover}}File: <a href="{{.CoverURL}}">{{.Cover}}</a>{{else}}No cover.{{end}}</p>
+{{if .Editable}}
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/cover" enctype="multipart/form-data" data-transition>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<label class="ed-label" for="cover-file">JPEG, PNG, GIF or WebP up to 5 MB, no animation</label>
+<input id="cover-file" type="file" name="cover" accept="image/jpeg,image/png,image/gif,image/webp" required>
+<button type="submit" disabled>{{if .Cover}}Replace cover{{else}}Upload cover{{end}}</button>
+</form>
+{{if .Cover}}
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/cover/remove" data-transition data-confirm>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" class="outline" data-variant="danger" disabled>Remove cover</button>
+</form>
+{{end}}
+{{end}}
+</section>
+{{end}}
+
+<form id="article-form" method="post" action="/admin/articles/{{.ID}}/{{.Locale}}">
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<input type="hidden" name="document" id="doc-field" value="{{.FDocument}}">
+<div class="form-group">
+<label for="ed-title">Title</label>
+<input id="ed-title" name="title" value="{{.FTitle}}" maxlength="255"{{if not .Editable}} disabled{{end}}>
+</div>
+<div class="form-group">
+<label for="ed-summary">Summary (card text, up to 2000 characters)</label>
+<textarea id="ed-summary" name="summary" rows="3" maxlength="2000"{{if not .Editable}} disabled{{end}}>{{.FSummary}}</textarea>
+</div>
+<details>
+<summary>SEO (optional)</summary>
+<div class="form-group">
+<label for="ed-meta-title">SEO title (up to 255 characters)</label>
+<input id="ed-meta-title" name="meta_title" value="{{.FMetaTitle}}" maxlength="255"{{if not .Editable}} disabled{{end}}>
+</div>
+<div class="form-group">
+<label for="ed-meta-desc">SEO description (up to 500 characters)</label>
+<textarea id="ed-meta-desc" name="meta_description" rows="2" maxlength="500"{{if not .Editable}} disabled{{end}}>{{.FMetaDesc}}</textarea>
+</div>
+<div class="snippet">
+<p class="ed-label">Search result preview</p>
+{{$s := .Snippet}}
+<p class="snippet-url">/{{.Locale}}/post/{{.Slug}}</p>
+<p class="snippet-title" id="snip-title">{{$s.Title}}</p>
+<p class="snippet-desc" id="snip-desc">{{$s.Description}}</p>
+</div>
+</details>
+
+<section id="ed-body" aria-label="Article content"></section>
+<noscript><p role="alert" data-variant="warning">JavaScript is required to edit article blocks and submit changes.</p></noscript>
+
+<p>
+<button type="submit"{{if not .Editable}} disabled{{end}}>{{if .Published}}Save live changes{{else}}Save draft{{end}}</button>
+</p>
+</form>
+
+{{if and .Exists .Editable}}
+{{if .Published}}
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/withdraw" data-transition>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" disabled>Withdraw {{.LocaleLabel}} from the site</button>
+</form>
+{{else}}
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/publish" data-transition>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<button type="submit" disabled>Publish {{.LocaleLabel}}</button>
+</form>
+{{end}}
+{{end}}
+{{if not .Legacy}}
+<details class="card">
+<summary>Shared article fields</summary>
+<form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/metadata" data-transition>
+<input type="hidden" name="csrf_token" value="{{.CSRF}}">
+<div class="form-group"><label for="article-author">Author</label>
+<select id="article-author" name="author_id" required>{{range .Authors}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<div class="form-group"><label for="article-category">Category</label>
+<select id="article-category" name="category_id"><option value="">No category</option>{{range .Categories}}<option value="{{.ID}}"{{if .Selected}} selected{{end}}>{{.Label}}</option>{{end}}</select></div>
+<fieldset><legend>Tags</legend>{{range .Tags}}<label><input type="checkbox" name="tag_id" value="{{.ID}}"{{if .Selected}} checked{{end}}> {{.Label}}</label> {{end}}</fieldset>
+<label><input type="checkbox" name="is_featured" value="1"{{if .Featured}} checked{{end}}> Featured</label>
+<p><button type="submit" disabled>Save shared fields</button></p>
+</form>
+</details>
+<p><a class="button ed-tab" data-variant="danger" href="/admin/articles/{{.ID}}/{{.Locale}}/delete">Delete article</a></p>
+{{end}}
+</main>
+<script type="application/json" id="article-config">{{.ConfigJSON}}</script>{{end}}
+{{define "foot"}}<script src="/admin/assets/vendor/tiptap.js"></script>
+<script src="/admin/assets/article-editor.js"></script>{{end}}
