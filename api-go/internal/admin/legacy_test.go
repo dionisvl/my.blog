@@ -392,6 +392,30 @@ func TestLegacyTranslationLinksToTheModularEditor(t *testing.T) {
 	assert.Contains(t, dashboard, `href="/admin/posts/`+strconv.FormatInt(classified, 10)+`/edit"`, "dashboard rows link legacy posts here")
 }
 
+// The body keeps its plain text box as the form field; the visual editor only enhances it.
+func TestLegacyFormLoadsTheVisualEditor(t *testing.T) {
+	c, db, _ := coverSession(t)
+	id := insertLegacyPost(t, db, "visual-legacy", "Visual", "<div class=\"x\"><p>Body</p></div>", legacyAuthor(t, db))
+	body := c.send(http.MethodGet, "/admin/posts/"+strconv.FormatInt(id, 10)+"/edit", nil, nil).Body.String()
+	for _, want := range []string{
+		`<link rel="stylesheet" href="/admin/assets/vendor/jodit.min.css">`,
+		`<script src="/admin/assets/vendor/jodit.min.js"></script>`,
+		`<script src="/admin/assets/legacy-editor.js"></script>`,
+		`<textarea id="p-content" name="content"`,
+	} {
+		assert.Contains(t, body, want)
+	}
+	resp := c.send(http.MethodGet, "/admin/posts/"+strconv.FormatInt(id, 10)+"/edit", nil, nil)
+	csp := resp.Header().Get("Content-Security-Policy")
+	assert.Contains(t, csp, "style-src 'self' 'unsafe-inline';", "the editor styles its UI inline")
+	assert.Contains(t, csp, "script-src 'self';", "scripts stay same-origin only")
+	other := c.send(http.MethodGet, "/admin/", nil, nil).Header().Get("Content-Security-Policy")
+	assert.Contains(t, other, "style-src 'self';", "other pages keep the strict style policy")
+	for _, asset := range []string{"/admin/assets/legacy-editor.js", "/admin/assets/vendor/jodit.min.js", "/admin/assets/vendor/jodit.min.css"} {
+		assert.Equal(t, http.StatusOK, c.send(http.MethodGet, asset, nil, nil).Code, asset)
+	}
+}
+
 func TestLegacyContentIsShownEscapedAndNeverRaw(t *testing.T) {
 	c, db, _ := coverSession(t)
 	author := legacyAuthor(t, db)

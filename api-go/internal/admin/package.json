@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "Local Oat UI, DataTables, jQuery and Tiptap assets for the Go admin.",
+  "description": "Local Oat UI, DataTables, jQuery, Tiptap and Jodit assets for the Go admin.",
   "scripts": {
     "build": "node build-vendor.mjs && esbuild editor-src/tiptap.js --bundle --minify --format=iife --target=es2019 --outfile=assets/vendor/tiptap.js"
   },
@@ -14,7 +14,8 @@
     "datatables.net": "^2",
     "datatables.net-dt": "^2",
     "jquery": "^3",
-    "@knadh/oat": "1.1.0"
+    "@knadh/oat": "1.1.0",
+    "jodit": "4.22.3"
   },
   "devDependencies": {
     "esbuild": "^0.25"

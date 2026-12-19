@@ -665,6 +665,8 @@ func (s *Server) renderLegacy(ctx context.Context, w http.ResponseWriter, status
 	if d.cover != "" {
 		page.CoverURL = s.media.URL(media.TargetPost.Key(d.cover))
 	}
+	// Jodit styles its UI inline, and legacy bodies carry style attributes. Scripts stay 'self' only.
+	w.Header().Set("Content-Security-Policy", strings.Replace(s.csp, "style-src 'self';", "style-src 'self' 'unsafe-inline';", 1))
 	s.renderPage(w, status, "post_form.html", page)
 }
 
