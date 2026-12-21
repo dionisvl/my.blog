@@ -19,6 +19,8 @@
   var blocksDirty = false;         // the document changed, so it is serialized again
   var leaving = false;             // a confirmed navigation must not ask a second time
   var blockMode = false;           // the user works with the block list
+  var openBlock = null;
+  var insertAt = -1;
   var invalid = {};                // field token -> true while its JSON text does not parse
   var pendingText = new WeakMap(); // object -> { key: text } of JSON fields the user is still typing
   var mounts = [];                 // functions that destroy rich text editors, run before every render
@@ -419,46 +421,142 @@
     return FIELDS[block.type](block.props);
   }
 
+  function blockPreview(block) {
+    var p = block.props;
+    if (!isObject(p)) { return ''; }
+    var text = [p.heading, p.caption, p.title, p.label, p.text, p.groupLabel]
+      .find(function (value) { return typeof value === 'string' && value.trim(); });
+    if (!text && block.type === 'richText' && typeof p.html === 'string') {
+      text = p.html.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&');
+    }
+    if (!text && Array.isArray(p.items) && isObject(p.items[0])) { text = p.items[0].question || p.items[0].label; }
+    return typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 100) : '';
+  }
+
+  function focusBlock(i) {
+    host.querySelectorAll('.ed-block-toggle')[i].focus({ preventScroll: true });
+  }
+
+  function mountPendingEditors() {
+    var ready = afterRender;
+    afterRender = [];
+    ready.forEach(function (mount) { mount(); });
+  }
+
+  function switchBlock(block, i) {
+    if (Object.keys(invalid).length) { setStatus(L.invalid); return; }
+    var previous = host.querySelector('.ed-block-toggle[aria-expanded="true"]');
+    var closing = openBlock === block;
+    if (previous) {
+      var old = document.getElementById(previous.getAttribute('aria-controls'));
+      var cleanup = mounts;
+      mounts = [];
+      previous.setAttribute('aria-expanded', 'false');
+      old.inert = true;
+      old.classList.remove('is-open');
+      old.finishClosing = function () {
+        window.clearTimeout(timer);
+        cleanup.forEach(function (destroy) { destroy(); });
+        old.firstElementChild.textContent = '';
+        old.finishClosing = null;
+      };
+      var timer = window.setTimeout(old.finishClosing, 200);
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { old.finishClosing(); }
+      var preview = blockPreview(openBlock);
+      var snippet = previous.querySelector('.ed-block-preview');
+      snippet.textContent = preview;
+      snippet.hidden = !preview;
+    }
+    openBlock = closing ? null : block;
+    if (closing) { return; }
+    var next = host.querySelectorAll('.ed-block-toggle')[i];
+    var panel = document.getElementById(next.getAttribute('aria-controls'));
+    if (panel.finishClosing) { panel.finishClosing(); }
+    fillBlockPanel(panel, block, i);
+    panel.inert = false;
+    next.setAttribute('aria-expanded', 'true');
+    mountPendingEditors();
+    panel.getBoundingClientRect(); // Commit the collapsed height before starting the transition.
+    panel.classList.add('is-open');
+  }
+
   function moveBlock(i, d) {
     var j = i + d;
     if (j < 0 || j >= doc.blocks.length) { return; }
     var t = doc.blocks[i];
     doc.blocks[i] = doc.blocks[j];
     doc.blocks[j] = t;
+    insertAt = -1;
     changed(true);
     render();
+    focusBlock(j);
   }
 
   function blockPanel(block, i) {
-    var up = el('button', { type: 'button', class: 'outline', text: L.up });
-    var down = el('button', { type: 'button', class: 'outline', text: L.down });
-    var remove = el('button', { type: 'button', class: 'outline', 'data-variant': 'danger', text: L.remove });
+    var expanded = openBlock === block;
+    var panelID = 'ed-block-panel-' + i;
+    var typeLabel = typeName(block.type);
+    var preview = blockPreview(block);
+    var toggle = el('button', { type: 'button', class: 'outline ed-block-toggle', 'aria-expanded': String(expanded),
+      'aria-controls': panelID }, [el('strong', { text: (i + 1) + '. ' + typeLabel }),
+      el('span', Object.assign({ class: 'ed-block-preview', text: preview }, preview ? {} : { hidden: '' }))]);
+    toggle.addEventListener('click', function () { switchBlock(block, i); });
+    var up = el('button', { type: 'button', class: 'outline ed-block-move', 'aria-label': L.up, title: L.up, text: '↑' });
+    var down = el('button', { type: 'button', class: 'outline ed-block-move', 'aria-label': L.down, title: L.down, text: '↓' });
+    up.disabled = i === 0;
+    down.disabled = i === doc.blocks.length - 1;
     up.addEventListener('click', function () { moveBlock(i, -1); });
     down.addEventListener('click', function () { moveBlock(i, 1); });
-    remove.addEventListener('click', function () {
-      if (!window.confirm(L.confirmRemove)) { return; }
-      doc.blocks.splice(i, 1);
-      changed(true);
-      render();
-    });
-    var typeLabel = typeName(block.type);
-    return el('section', { class: 'card ed-block', 'aria-label': typeLabel }, [
-      el('header', {}, [el('h2', { text: (i + 1) + '. ' + typeLabel }), el('small', { text: ' #' + String(block.id) }),
-        el('div', { class: 'ed-tools' }, [up, down, remove])]),
-      el('div', { class: 'ed-body' }, blockFields(block))
+    var panel = el('div', { id: panelID, class: 'ed-block-panel' + (expanded ? ' is-open' : '') }, [el('div', { class: 'ed-block-clip' })]);
+    panel.inert = !expanded;
+    if (expanded) { fillBlockPanel(panel, block, i); }
+    return el('section', { class: 'ed-block', 'aria-label': typeLabel }, [
+      el('header', { class: 'ed-block-row' }, [toggle, up, down]), panel
     ]);
   }
 
-  function addBlockRow() {
+  function fillBlockPanel(panel, block, i) {
+    var remove = el('button', { type: 'button', class: 'outline', 'data-variant': 'danger', text: L.remove });
+    remove.addEventListener('click', function () {
+      if (!window.confirm(L.confirmRemove)) { return; }
+      doc.blocks.splice(i, 1);
+      openBlock = null;
+      insertAt = -1;
+      changed(true);
+      render();
+      if (doc.blocks.length) { focusBlock(Math.min(i, doc.blocks.length - 1)); }
+      else { host.querySelector('.ed-add select').focus(); }
+    });
+    panel.firstElementChild.appendChild(el('div', { class: 'ed-block-content' }, [
+      el('small', { class: 'ed-id', text: '#' + String(block.id) }),
+      el('div', { class: 'ed-body' }, blockFields(block)), remove
+    ]));
+  }
+
+  function addBlockRow(i) {
+    if (doc.blocks.length && insertAt !== i) {
+      var label = L.add + ' · ' + (i + 1);
+      var plus = el('button', { type: 'button', class: 'outline ed-insert', 'aria-label': label, title: label, text: '+' });
+      plus.addEventListener('click', function () {
+        insertAt = i;
+        render();
+        host.querySelector('.ed-add select').focus();
+      });
+      return plus;
+    }
     var select = el('select', { class: 'form-control', 'aria-label': L.blockType });
     Object.keys(MAKE).forEach(function (t) { select.appendChild(el('option', { value: t, text: typeName(t) })); });
     var add = el('button', { type: 'button', class: 'outline', text: L.add });
     add.addEventListener('click', function () {
+      if (Object.keys(invalid).length) { setStatus(L.invalid); return; }
       var type = select.value;
       blockMode = true;
-      doc.blocks.push({ id: newId('b'), type: type, props: MAKE[type]() });
+      openBlock = { id: newId('b'), type: type, props: MAKE[type]() };
+      doc.blocks.splice(i, 0, openBlock);
+      insertAt = -1;
       changed(true);
       render();
+      focusBlock(i);
     });
     return el('div', { class: 'ed-add' }, [select, add]);
   }
@@ -494,8 +592,11 @@
       host.appendChild(more);
       return;
     }
-    doc.blocks.forEach(function (block, i) { host.appendChild(blockPanel(block, i)); });
-    host.appendChild(addBlockRow());
+    doc.blocks.forEach(function (block, i) {
+      host.appendChild(addBlockRow(i));
+      host.appendChild(blockPanel(block, i));
+    });
+    host.appendChild(addBlockRow(doc.blocks.length));
   }
 
   function render() {
@@ -505,9 +606,7 @@
     invalid = {};
     afterRender = [];
     build();
-    var ready = afterRender;
-    afterRender = [];
-    ready.forEach(function (mount) { mount(); });
+    mountPendingEditors();
   }
 
   // The text sent with the form, or null when a JSON field is invalid. A save that changed no block sends the

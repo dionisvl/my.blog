@@ -1,5 +1,5 @@
 {{define "head"}}{{end}}
-{{define "content"}}<main>
+{{define "content"}}<main class="article-edit">
 <h1>{{.Slug}}</h1>
 <nav class="tabs" aria-label="Languages">
 {{$id := .ID}}{{$locale := .Locale}}{{range .Languages}}
@@ -63,7 +63,7 @@
 <label for="ed-summary">Summary (card text, up to 2000 characters)</label>
 <textarea id="ed-summary" name="summary" rows="3" maxlength="2000"{{if not .Editable}} disabled{{end}}>{{.FSummary}}</textarea>
 </div>
-<details>
+<details class="ed-fold">
 <summary>SEO (optional)</summary>
 <div class="form-group">
 <label for="ed-meta-title">SEO title (up to 255 characters)</label>
@@ -85,16 +85,15 @@
 <section id="ed-body" aria-label="Article content"></section>
 <noscript><p role="alert" data-variant="warning">JavaScript is required to edit article blocks and submit changes.</p></noscript>
 
-<p>
-<button type="submit"{{if not .Editable}} disabled{{end}}>{{if .Published}}Save live changes{{else}}Save draft{{end}}</button>
-</p>
 </form>
 
+<div class="ed-actions">
+<button type="submit" form="article-form"{{if not .Editable}} disabled{{end}}>{{if .Published}}Save live changes{{else}}Save draft{{end}}</button>
 {{if and .Exists .Editable}}
 {{if .Published}}
 <form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/withdraw" data-transition>
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
-<button type="submit" disabled>Withdraw {{.LocaleLabel}} from the site</button>
+<button type="submit" class="outline" disabled>Withdraw {{.LocaleLabel}} from the site</button>
 </form>
 {{else}}
 <form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/publish" data-transition>
@@ -103,8 +102,9 @@
 </form>
 {{end}}
 {{end}}
+</div>
 {{if not .Legacy}}
-<details class="card">
+<details class="ed-fold">
 <summary>Shared article fields</summary>
 <form method="post" action="/admin/articles/{{.ID}}/{{.Locale}}/metadata" data-transition>
 <input type="hidden" name="csrf_token" value="{{.CSRF}}">
@@ -117,7 +117,7 @@
 <p><button type="submit" disabled>Save shared fields</button></p>
 </form>
 </details>
-<p><a class="button ed-tab" data-variant="danger" href="/admin/articles/{{.ID}}/{{.Locale}}/delete">Delete article</a></p>
+<p class="ed-delete"><a class="button outline" data-variant="danger" href="/admin/articles/{{.ID}}/{{.Locale}}/delete">Delete article</a></p>
 {{end}}
 </main>
 <script type="application/json" id="article-config">{{.ConfigJSON}}</script>{{end}}
