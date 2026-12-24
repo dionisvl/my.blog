@@ -21,6 +21,7 @@ import (
 	"golang.org/x/crypto/bcrypt"
 
 	"api-go/internal/article"
+	"api-go/internal/indexnow"
 	"api-go/internal/media"
 )
 
@@ -71,12 +72,14 @@ type Server struct {
 	pages    map[string]*template.Template
 	articles *article.Service
 	media    *media.Service
+	indexNow *indexnow.Client
 	log      *slog.Logger
 	csp      string
 }
 
-// NewServer builds the admin server. origins are https://host[:port] values from ParseOrigins; mediaSvc stores covers.
-func NewServer(db *bun.DB, origins []string, log *slog.Logger, mediaSvc *media.Service) (*Server, error) {
+// NewServer builds the admin server. origins are https://host[:port] values from ParseOrigins; mediaSvc stores covers;
+// a nil indexNow announces nothing.
+func NewServer(db *bun.DB, origins []string, log *slog.Logger, mediaSvc *media.Service, indexNow *indexnow.Client) (*Server, error) {
 	if len(origins) == 0 {
 		return nil, errors.New("at least one admin origin is required")
 	}
@@ -121,6 +124,7 @@ func NewServer(db *bun.DB, origins []string, log *slog.Logger, mediaSvc *media.S
 		dummy:    dummy,
 		pages:    pages,
 		articles: article.NewService(db),
+		indexNow: indexNow,
 		media:    mediaSvc,
 		log:      log,
 		csp:      csp,

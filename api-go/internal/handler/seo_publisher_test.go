@@ -36,7 +36,7 @@ func seoPubDB(t *testing.T) *testhelper.TestDB {
 }
 
 func seoPubHandler(db *bun.DB) *SEOHandler {
-	return NewSEOHandler("", seoPubHost, slog.New(slog.NewTextHandler(io.Discard, nil)), repository.NewSitemapRepository(db))
+	return NewSEOHandler("", seoPubHost, "", slog.New(slog.NewTextHandler(io.Discard, nil)), repository.NewSitemapRepository(db))
 }
 
 func seoPubAuthor(t *testing.T, db *bun.DB) int64 {

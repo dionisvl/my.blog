@@ -819,6 +819,7 @@ func (s *Server) legacySave(ctx context.Context, w http.ResponseWriter, r *http.
 	if oldImage != "" {
 		s.releaseCover(ctx, oldImage)
 	}
+	s.announceLegacy(ctx, id)
 	http.Redirect(w, r, "/admin/posts/"+strconv.FormatInt(id, 10)+"/edit?saved=1", http.StatusSeeOther)
 }
 

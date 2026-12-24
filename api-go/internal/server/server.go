@@ -10,6 +10,7 @@ import (
 
 	"api-go/internal/config"
 	"api-go/internal/handler"
+	"api-go/internal/indexnow"
 	mw "api-go/internal/middleware"
 	"api-go/internal/model"
 	"api-go/internal/repository"
@@ -64,13 +65,14 @@ func NewRouter(
 	frontPartHandler := handler.NewFrontPartHandler(frontPartRepo, logger)
 	commentHandler := handler.NewCommentHandler(commentRepo, logger)
 	postLikeHandler := handler.NewPostLikeHandler(postLikeRepo, []byte(cfg.Auth.LikeHashSecret), logger)
-	seoHandler := handler.NewSEOHandler(cfg.Files.SeoDir, cfg.App.MainHost, logger, sitemapRepo)
+	seoHandler := handler.NewSEOHandler(cfg.Files.SeoDir, cfg.App.MainHost, cfg.App.IndexNowKey, logger, sitemapRepo)
 	model.MediaBaseURL = cfg.Files.MediaBaseURL
 	storageHandler := handler.NewStorageHandler(cfg.Files.StorageDir)
 
 	r.Get("/sitemap.xml", seoHandler.Sitemap)
 	r.Get("/robots.txt", seoHandler.Robots)
 	r.Get("/llms.txt", seoHandler.LLMs)
+	r.Get(indexnow.KeyPath, seoHandler.IndexNowKey)
 	r.Handle("/storage/*", storageHandler)
 
 	r.Route("/api", func(r chi.Router) {

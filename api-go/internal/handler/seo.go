@@ -22,17 +22,22 @@ const (
 	contentTypeXML  = "application/xml; charset=utf-8"
 )
 
+// trainingBots collect pages for model training. AI search bots (OAI-SearchBot, Claude-SearchBot, PerplexityBot) are
+// separate agents and stay allowed, so assistants can still find and cite the site.
+var trainingBots = []string{"GPTBot", "ClaudeBot", "CCBot", "Bytespider", "meta-externalagent"}
+
 // SEOHandler generates robots.txt and the sitemap from the database and serves the site's own llms.txt, which is
 // deployment content kept outside the repository in seoDir.
 type SEOHandler struct {
-	seoDir  string
-	host    string
-	logger  *slog.Logger
-	sitemap repository.SitemapRepository
+	seoDir      string
+	host        string
+	indexNowKey string
+	logger      *slog.Logger
+	sitemap     repository.SitemapRepository
 }
 
-func NewSEOHandler(seoDir, host string, logger *slog.Logger, sitemap repository.SitemapRepository) *SEOHandler {
-	return &SEOHandler{seoDir: seoDir, host: host, logger: logger, sitemap: sitemap}
+func NewSEOHandler(seoDir, host, indexNowKey string, logger *slog.Logger, sitemap repository.SitemapRepository) *SEOHandler {
+	return &SEOHandler{seoDir: seoDir, host: host, indexNowKey: indexNowKey, logger: logger, sitemap: sitemap}
 }
 
 // baseURL is the www mirror for a www request (it is self-referencing) and the main host for any other.
@@ -45,7 +50,18 @@ func (h *SEOHandler) baseURL(r *http.Request) string {
 
 func (h *SEOHandler) Robots(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", contentTypeText)
-	_, _ = fmt.Fprintf(w, "User-agent: *\nDisallow: /admin/\n\nSitemap: %s/sitemap.xml\n", h.baseURL(r))
+	_, _ = fmt.Fprintf(w, "User-agent: *\nDisallow: /admin/\n\nUser-agent: %s\nDisallow: /\n\nSitemap: %s/sitemap.xml\n",
+		strings.Join(trainingBots, "\nUser-agent: "), h.baseURL(r))
+}
+
+// IndexNowKey serves the public key search engines fetch to confirm that a change notice came from this site.
+func (h *SEOHandler) IndexNowKey(w http.ResponseWriter, r *http.Request) {
+	if h.indexNowKey == "" {
+		http.NotFound(w, r)
+		return
+	}
+	w.Header().Set("Content-Type", contentTypeText)
+	_, _ = fmt.Fprint(w, h.indexNowKey)
 }
 
 func (h *SEOHandler) LLMs(w http.ResponseWriter, r *http.Request) {
@@ -105,22 +121,22 @@ func buildSitemap(base string, s *model.Sitemap) []byte {
 	}
 
 	// Modular articles: one entry per published locale, each linking all published siblings.
-	published := make(map[string]map[string]time.Time)
+	updated := make(map[string]map[string]time.Time)
 	var slugs []string
 	for _, item := range s.Articles {
 		if item.Slug == "" || !model.IsSupportedLocale(item.Locale) || item.PublishedAt.IsZero() {
 			continue
 		}
-		if published[item.Slug] == nil {
-			published[item.Slug] = make(map[string]time.Time)
+		if updated[item.Slug] == nil {
+			updated[item.Slug] = make(map[string]time.Time)
 			slugs = append(slugs, item.Slug)
 		}
-		published[item.Slug][item.Locale] = item.PublishedAt
+		updated[item.Slug][item.Locale] = item.UpdatedAt
 	}
 	for _, slug := range slugs {
 		var locales []string
 		for _, locale := range []string{model.LocaleRU, model.LocaleEN} {
-			if _, ok := published[slug][locale]; ok {
+			if _, ok := updated[slug][locale]; ok {
 				locales = append(locales, locale)
 			}
 		}
@@ -133,8 +149,8 @@ func buildSitemap(base string, s *model.Sitemap) []byte {
 			fmt.Fprintf(&alternates, `<xhtml:link rel="alternate" hreflang="x-default" href="%s"/>`, html.EscapeString(base+articlePath(model.LocaleEN)))
 		}
 		for _, locale := range locales {
-			publishedAt := published[slug][locale]
-			page(articlePath(locale), &publishedAt, alternates.String())
+			updatedAt := updated[slug][locale]
+			page(articlePath(locale), &updatedAt, alternates.String())
 		}
 	}
 	b.WriteString("</urlset>\n")

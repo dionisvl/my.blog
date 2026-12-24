@@ -9,6 +9,7 @@ import type { PostResponse } from "../../lib/types";
 import { formatDate, fromNow, excerpt } from "../../lib/format";
 import { absoluteUrl } from "../../lib/url";
 import { resolveArticle } from "../../lib/articles";
+import { blogPosting, jsonLd } from "../../lib/article-schema";
 import { isWwwHost, preferredLanguage } from "../../lib/host";
 import { messagesFor } from "../../lib/i18n";
 import {
@@ -78,6 +79,17 @@ const shortDescription =
 const title = `${post.title} - Web3 Blog`;
 const absoluteImage = absoluteUrl(post.image_url);
 
+// No dateModified: posts.updated_at of old posts also records bulk changes that did not touch the text.
+const schema = blogPosting({
+  url: absoluteUrl(`/post/${post.slug}`),
+  headline: post.title,
+  description: shortDescription,
+  image: post.image_url ? absoluteImage : undefined,
+  author: post.author?.name,
+  published: post.created_at,
+  siteUrl: absoluteUrl("/"),
+});
+
 const shareUrl = encodeURIComponent(absoluteUrl(`/post/${post.slug}`));
 const shareTitle = encodeURIComponent(post.title);
 ---
@@ -89,6 +101,12 @@ const shareTitle = encodeURIComponent(post.title);
   ogType="article"
   canonical={absoluteUrl(`/post/${post.slug}`)}
 >
+  <script
+    is:inline
+    slot="head_extra"
+    type="application/ld+json"
+    set:html={jsonLd(schema)}
+  />
   <div class="article-page -mx-2 mx-auto w-[calc(100%+1rem)] max-w-[760px] min-w-0 sm:mx-auto sm:w-full">
     <article class="overflow-hidden rounded-lg border border-gray-700 bg-gray-800 shadow-sm">
       {post.image_url && (

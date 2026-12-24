@@ -308,6 +308,7 @@ func (s *Server) articleSave(w http.ResponseWriter, r *http.Request) {
 		s.saveFailure(ctx, w, id, locale, status, &posted, issues, msg)
 		return
 	}
+	s.announceArticle(ctx, id, locale, false)
 	http.Redirect(w, r, articlePath(id, locale)+"?saved=1", http.StatusSeeOther)
 }
 
@@ -332,6 +333,8 @@ func (s *Server) articleSlug(w http.ResponseWriter, r *http.Request) {
 		s.saveFailure(ctx, w, id, locale, status, nil, issues, msg)
 		return
 	}
+	s.announceArticle(ctx, id, model.LocaleRU, false)
+	s.announceArticle(ctx, id, model.LocaleEN, false)
 	http.Redirect(w, r, articlePath(id, locale)+"?renamed=1", http.StatusSeeOther)
 }
 
@@ -372,6 +375,7 @@ func (s *Server) transition(w http.ResponseWriter, r *http.Request, publish bool
 		s.saveFailure(ctx, w, id, locale, status, nil, issues, msg)
 		return
 	}
+	s.announceArticle(ctx, id, locale, !publish)
 	http.Redirect(w, r, articlePath(id, locale)+"?"+flag+"=1", http.StatusSeeOther)
 }
 
