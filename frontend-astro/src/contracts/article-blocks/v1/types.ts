@@ -206,6 +206,7 @@ export interface PublishedLocale {
   locale: ArticleLocale;
   schema_version: number;
   published_at: string;
+  updated_at: string;
   /** Plain text. */
   title: string;
   /** Plain text. */

@@ -24,6 +24,7 @@ export interface Messages {
   article: {
     by: string;
     on: string;
+    updated: string;
     quoteOfTheDay: string;
     leaveReply: string;
     writeComment: string;
@@ -68,7 +69,8 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
     },
     article: {
       by: "By",
-      on: "On",
+      on: "Published",
+      updated: "Updated",
       quoteOfTheDay: "Quote of the day:",
       leaveReply: "Leave a reply",
       writeComment: "Write some comment",
@@ -112,7 +114,8 @@ export const MESSAGES: Record<ArticleLocale, Messages> = {
     },
     article: {
       by: "Автор:",
-      on: "Дата:",
+      on: "Опубликовано:",
+      updated: "Обновлено:",
       quoteOfTheDay: "Цитата дня:",
       leaveReply: "Оставить комментарий",
       writeComment: "Напишите комментарий",

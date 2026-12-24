@@ -30,7 +30,7 @@ func (f *fakeSitemapRepo) FindSitemap(context.Context) (*model.Sitemap, error) {
 }
 
 func seoTestHandler(dir string, repo *fakeSitemapRepo) *SEOHandler {
-	return NewSEOHandler(dir, "example.com", slog.New(slog.NewTextHandler(io.Discard, nil)), repo)
+	return NewSEOHandler(dir, "example.com", "abc12345", slog.New(slog.NewTextHandler(io.Discard, nil)), repo)
 }
 
 func seoGet(h http.HandlerFunc, host, path string) *httptest.ResponseRecorder {
@@ -53,10 +53,22 @@ func TestSEORobotsPointsAtTheRequestedMirror(t *testing.T) {
 			rec := seoGet(h.Robots, tt.host, "/robots.txt")
 			require.Equal(t, http.StatusOK, rec.Code)
 			assert.Equal(t, contentTypeText, rec.Header().Get("Content-Type"))
-			assert.Contains(t, rec.Body.String(), "Disallow: /admin/")
+			assert.Contains(t, rec.Body.String(), "User-agent: *\nDisallow: /admin/\n\n")
+			assert.Contains(t, rec.Body.String(), "User-agent: GPTBot\n")
+			assert.Contains(t, rec.Body.String(), "User-agent: meta-externalagent\nDisallow: /\n\n")
 			assert.Contains(t, rec.Body.String(), tt.want)
 		})
 	}
+}
+
+func TestSEOIndexNowKey(t *testing.T) {
+	h := seoTestHandler(t.TempDir(), &fakeSitemapRepo{})
+	rec := seoGet(h.IndexNowKey, "example.com", "/indexnow.txt")
+	assert.Equal(t, http.StatusOK, rec.Code)
+	assert.Equal(t, "abc12345", rec.Body.String())
+
+	h.indexNowKey = ""
+	assert.Equal(t, http.StatusNotFound, seoGet(h.IndexNowKey, "example.com", "/indexnow.txt").Code)
 }
 
 func TestSEOLLMsServesTheSiteFile(t *testing.T) {
@@ -92,9 +104,9 @@ func TestSEOSitemapListsEveryPublicPage(t *testing.T) {
 		Categories:  []string{"notes"},
 		Tags:        []string{"devops"},
 		Articles: []model.PublishedSitemapLocale{
-			{Slug: "cards", Locale: "ru", PublishedAt: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC)},
-			{Slug: "cards", Locale: "en", PublishedAt: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC)},
-			{Slug: "ru-only", Locale: "ru", PublishedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC)},
+			{Slug: "cards", Locale: "ru", PublishedAt: time.Date(2026, 11, 1, 10, 0, 0, 0, time.UTC), UpdatedAt: time.Date(2026, 12, 1, 10, 0, 0, 0, time.UTC)},
+			{Slug: "cards", Locale: "en", PublishedAt: time.Date(2026, 11, 2, 10, 0, 0, 0, time.UTC), UpdatedAt: time.Date(2026, 12, 2, 10, 0, 0, 0, time.UTC)},
+			{Slug: "ru-only", Locale: "ru", PublishedAt: time.Date(2026, 11, 3, 10, 0, 0, 0, time.UTC), UpdatedAt: time.Date(2026, 12, 3, 10, 0, 0, 0, time.UTC)},
 			{Slug: "draft", Locale: "en"},
 		},
 	}}
@@ -112,7 +124,7 @@ func TestSEOSitemapListsEveryPublicPage(t *testing.T) {
 		"<loc>https://example.com/tag/devops</loc>",
 		"<loc>https://example.com/post/old-post</loc><lastmod>2026-10-05T08:00:00Z</lastmod>",
 		"<loc>https://example.com/post/no-date</loc></url>",
-		"<loc>https://example.com/ru/post/cards</loc><lastmod>2026-11-01T10:00:00Z</lastmod>",
+		"<loc>https://example.com/ru/post/cards</loc><lastmod>2026-12-01T10:00:00Z</lastmod>",
 		"<loc>https://example.com/en/post/cards</loc>",
 		"<loc>https://example.com/ru/post/ru-only</loc>",
 		`hreflang="x-default" href="https://example.com/en/post/cards"`,

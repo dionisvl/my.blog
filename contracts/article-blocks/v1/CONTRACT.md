@@ -139,7 +139,7 @@ URL policy (applies to every URL field):
 title, published_at}`; modular: published variants ordered by publish time; classified legacy: original
 `/post/{slug}` first, then published translations; unclassified legacy: `[]`), `x_default_locale` (`"en"`
 only when both modular locales are published, `null` for legacy). `article` = `{locale,
-schema_version, published_at, title,
+schema_version, published_at, updated_at, title,
 summary, meta_title, meta_description, document}`; text is plain (renderers escape), `document` is the
 stored JSONB (key order is not preserved). `post.title/description` are card fields; pages use `article.*`.
 Drafts and preview data are never reachable through any public endpoint; previews (Stories

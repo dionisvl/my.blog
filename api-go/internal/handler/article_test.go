@@ -229,7 +229,7 @@ func TestArticleAPI_GoldenResponses(t *testing.T) {
 	}
 	article := &model.PublishedLocale{
 		Locale: en, SchemaVersion: 1,
-		PublishedAt: at, Title: "Cards", Summary: "Plain summary",
+		PublishedAt: at, UpdatedAt: at.AddDate(0, 1, 0), Title: "Cards", Summary: "Plain summary",
 		Document: json.RawMessage(`{"schema_version":1,"locale":"en","blocks":[{"id":"body","type":"richText","props":{"html":"<p>Hi</p>"}}]}`),
 	}
 	router := newArticleRouter(&fakePostRepo{post: post}, &fakeArticleRepo{resolution: resolution, locale: article})

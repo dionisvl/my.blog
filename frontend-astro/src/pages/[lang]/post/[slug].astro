@@ -19,6 +19,7 @@ import {
   planMissingLocaleRedirect,
   relativeTime,
 } from "../../../lib/articles-core";
+import { blogPosting, jsonLd, updatedLater } from "../../../lib/article-schema";
 import { cookieDomain } from "../../../lib/host";
 import { messagesFor } from "../../../lib/i18n";
 import { absoluteUrl } from "../../../lib/url";
@@ -94,6 +95,21 @@ const description = (article.meta_description || article.summary || "").trim();
 const title = `${article.meta_title || article.title} - ${m.article.siteSuffix}`;
 const alternates = buildAlternates(data.locales);
 
+const updatedAt = updatedLater(article.published_at, article.updated_at)
+  ? article.updated_at
+  : undefined;
+const schema = blogPosting({
+  url: absoluteUrl(canonicalPath),
+  headline: article.title,
+  description,
+  image: post.image_url ? absoluteUrl(post.image_url) : undefined,
+  lang,
+  author: post.author?.name,
+  published: article.published_at,
+  modified: updatedAt,
+  siteUrl: absoluteUrl("/"),
+});
+
 const shareUrl = encodeURIComponent(absoluteUrl(canonicalPath));
 const shareTitle = encodeURIComponent(article.title);
 ---
@@ -108,6 +124,12 @@ const shareTitle = encodeURIComponent(article.title);
   alternates={alternates}
   articleSlug={slug}
 >
+  <script
+    is:inline
+    slot="head_extra"
+    type="application/ld+json"
+    set:html={jsonLd(schema)}
+  />
   <div class="article-page -mx-2 mx-auto w-[calc(100%+1rem)] max-w-[760px] min-w-0 sm:mx-auto sm:w-full">
     <article
       class="overflow-hidden rounded-lg border border-gray-700 bg-gray-800 shadow-sm"
@@ -170,8 +192,12 @@ const shareTitle = encodeURIComponent(article.title);
                 <span class="text-gray-300">{post.author.name}</span>{" "}
               </>
             )}
-            {m.article.on}
-            <b>{formatLongDate(article.published_at, lang)}</b>
+            {m.article.on} <b>{formatLongDate(article.published_at, lang)}</b>
+            {updatedAt && (
+              <span class="block">
+                {m.article.updated} <b>{formatLongDate(updatedAt, lang)}</b>
+              </span>
+            )}
           </span>
 
           <div class="flex items-center">

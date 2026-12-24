@@ -86,7 +86,7 @@ func newTestServerRoots(t *testing.T, db *bun.DB) (*Server, mediaRoots) {
 	require.NoError(t, err)
 	svc, err := media.NewService(store, "/storage", media.DefaultConcurrency)
 	require.NoError(t, err)
-	srv, err := NewServer(db, []string{testOrigin, otherOrigin}, slog.New(slog.NewTextHandler(io.Discard, nil)), svc)
+	srv, err := NewServer(db, []string{testOrigin, otherOrigin}, slog.New(slog.NewTextHandler(io.Discard, nil)), svc, nil)
 	require.NoError(t, err)
 	return srv, roots
 }

@@ -45,6 +45,7 @@ type anchorRow struct {
 type publishedLocaleDetailRow struct {
 	Locale          string    `bun:"locale"`
 	PublishedAt     time.Time `bun:"published_at"`
+	UpdatedAt       time.Time `bun:"updated_at"`
 	SchemaVersion   int       `bun:"schema_version"`
 	Title           string    `bun:"title"`
 	Summary         string    `bun:"summary"`
@@ -116,7 +117,7 @@ func (r *articleRepository) FindPublishedLocale(ctx context.Context, slug, local
 	var row publishedLocaleDetailRow
 	err := r.db.NewSelect().
 		TableExpr("posts AS p").
-		ColumnExpr("pl.locale AS locale, pl.published_at AS published_at").
+		ColumnExpr("pl.locale AS locale, pl.published_at AS published_at, pl.updated_at AS updated_at").
 		ColumnExpr("pl.schema_version AS schema_version").
 		ColumnExpr("pl.title AS title, pl.summary AS summary").
 		ColumnExpr("pl.meta_title AS meta_title, pl.meta_description AS meta_description").
@@ -138,6 +139,7 @@ func (r *articleRepository) FindPublishedLocale(ctx context.Context, slug, local
 		Locale:          row.Locale,
 		SchemaVersion:   row.SchemaVersion,
 		PublishedAt:     row.PublishedAt,
+		UpdatedAt:       row.UpdatedAt,
 		Title:           row.Title,
 		Summary:         row.Summary,
 		MetaTitle:       row.MetaTitle,
@@ -150,7 +152,7 @@ func (r *articleRepository) FindPublishedSitemapLocales(ctx context.Context) ([]
 	var locales []model.PublishedSitemapLocale
 	err := r.db.NewSelect().
 		TableExpr("posts AS p").
-		ColumnExpr("p.slug AS slug, pl.locale AS locale, pl.published_at AS published_at").
+		ColumnExpr("p.slug AS slug, pl.locale AS locale, pl.published_at AS published_at, pl.updated_at AS updated_at").
 		Join("JOIN post_locales AS pl ON pl.post_id = p.id").
 		Where("p.route_mode = ?", model.RouteModeNeutral).
 		Where("p.status = ?", false).

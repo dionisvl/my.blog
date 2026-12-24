@@ -335,7 +335,7 @@ func TestArticleEditorSearchPreviewIsEscapedAndUnderSEO(t *testing.T) {
 	assert.NotContains(t, body, "<b>Мета</b>", "no raw markup from the metadata reaches the page")
 	assert.Contains(t, body, `"suffix":"Web3 Блог"`)
 
-	details := strings.Index(body, "<details>")
+	details := strings.Index(body, `<details class="ed-fold">`)
 	title := strings.Index(body, `id="snip-title"`)
 	closing := strings.Index(body, "</details>")
 	require.NotEqual(t, -1, details)

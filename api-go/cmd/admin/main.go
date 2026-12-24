@@ -6,6 +6,7 @@
 //
 // serve also needs the media settings (internal/media/config.go): MEDIA_DRIVER=local with MEDIA_LOCAL_PUBLIC_DIR and
 // MEDIA_LOCAL_PRIVATE_DIR, or MEDIA_DRIVER=s3 with the MEDIA_S3_* variables; and MEDIA_BASE_URL. None has a default.
+// With INDEXNOW_KEY and MAIN_HOST set, serve announces changed public pages to search engines.
 package main
 
 import (
@@ -26,6 +27,7 @@ import (
 	"github.com/uptrace/bun/driver/pgdriver"
 
 	"api-go/internal/admin"
+	"api-go/internal/indexnow"
 	"api-go/internal/media"
 )
 
@@ -34,6 +36,8 @@ const (
 	envOrigins        = "ADMIN_ORIGINS"
 	envListen         = "ADMIN_LISTEN"
 	envBootstrapEmail = "ADMIN_BOOTSTRAP_EMAIL"
+	envMainHost       = "MAIN_HOST"
+	envIndexNowKey    = "INDEXNOW_KEY"
 	defaultListen     = "127.0.0.1:8082"
 )
 
@@ -86,7 +90,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, stdin i
 	if err != nil {
 		return err
 	}
-	handler, err := admin.NewServer(db, origins, logger, mediaSvc)
+	handler, err := admin.NewServer(db, origins, logger, mediaSvc,
+		indexnow.New(getenv(envIndexNowKey), getenv(envMainHost), logger))
 	if err != nil {
 		return err
 	}
